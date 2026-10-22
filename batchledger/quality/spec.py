@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from batchledger.codec import digest, parse_json
+from batchledger.codec import canonical_json, digest, parse_json
 from batchledger.errors import ValidationError
 from batchledger.quality.config import check_keys, integer, names, object_value
 from batchledger.quality.rule_spec import parse_rule
@@ -29,6 +29,7 @@ class QualitySpec:
     def from_dict(cls, value: Any) -> "QualitySpec":
         """Reject unknown syntax and invalid limits before consuming records."""
         data = object_value(value, "quality spec")
+        canonical_json(data)
         allowed = {
             "version",
             "rules",

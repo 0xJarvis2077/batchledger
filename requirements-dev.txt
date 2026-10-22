@@ -1,0 +1,4 @@
+# Optional tooling only; application, tests and zipapp build require no packages.
+coverage==7.17.0
+ruff==0.17.1
+mypy==2.4.0

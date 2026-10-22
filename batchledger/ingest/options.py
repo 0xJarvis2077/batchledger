@@ -45,7 +45,7 @@ class ReadOptions:
         try:
             codecs.lookup(self.encoding)
             "".encode(self.encoding)
-        except (LookupError, TypeError) as exc:
+        except (LookupError, TypeError, ValueError) as exc:
             raise IntakeError("encoding is not a supported text codec") from exc
         if (
             not isinstance(self.delimiter, str)

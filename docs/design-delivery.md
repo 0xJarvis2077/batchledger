@@ -12,10 +12,16 @@ aliases, pipeline jobs or their audit history.
 
 ```python
 from pathlib import Path
-from batchledger.delivery import ExportOptions, export_dataset, verify_bundle, diff_datasets
+from batchledger.delivery import (
+    ExportOptions,
+    export_dataset,
+    verify_bundle,
+    diff_datasets,
+)
 
-result = export_dataset(catalog, dataset_id, Path("delivery.zip"),
-                        ExportOptions(include_csv=True))
+result = export_dataset(
+    catalog, dataset_id, Path("delivery.zip"), ExportOptions(include_csv=True)
+)
 assert verify_bundle(Path("delivery.zip"))["dataset_id"] == dataset_id
 changes = diff_datasets(catalog, previous_id, dataset_id, keys=["id"])
 ```

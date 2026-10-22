@@ -1,3 +1,4 @@
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -39,7 +40,7 @@ class StorageRegressionTests(unittest.TestCase):
     def test_same_table_names_do_not_make_a_valid_catalog(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fake.sqlite3"
-            with sqlite3.connect(path) as connection:
+            with closing(sqlite3.connect(path)) as connection:
                 connection.execute("PRAGMA user_version=1")
                 for table in ("datasets", "records", "aliases", "audit"):
                     connection.execute(f"CREATE TABLE {table}(x TEXT)")

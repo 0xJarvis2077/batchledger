@@ -6,7 +6,7 @@ import sys
 
 from batchledger import __version__
 from batchledger.codec import canonical_json
-from batchledger.commands import intake, pipeline, quality, storage, transform
+from batchledger.commands import delivery, intake, pipeline, quality, storage, transform
 from batchledger.errors import BatchLedgerError
 
 EXIT_CODES = {
@@ -33,6 +33,7 @@ def parser() -> argparse.ArgumentParser:
     quality.register(subparsers)
     transform.register(subparsers)
     pipeline.register(subparsers)
+    delivery.register(subparsers)
     return result
 
 

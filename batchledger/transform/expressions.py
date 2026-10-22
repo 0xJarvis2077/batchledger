@@ -7,6 +7,7 @@ from typing import Any
 from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
 from batchledger.transform.rows import json_value, read_field
+from batchledger.transform.text_budget import string_bytes
 from batchledger.transform.validation import field, object_value
 
 
@@ -82,9 +83,15 @@ def number(value: Any) -> int | float:
     return value
 
 
-def evaluate(expression: dict[str, Any], record: dict[str, Any]) -> Any:
+def evaluate(
+    expression: dict[str, Any], record: dict[str, Any], max_bytes: int | None = None
+) -> Any:
     """Evaluate a prevalidated tree; lazy operators do not inspect unused branches."""
     name, argument = next(iter(expression.items()))
+
+    def child_value(child: dict[str, Any]) -> Any:
+        return evaluate(child, record, max_bytes)
+
     if name == "literal":
         return argument
     if name == "field":
@@ -92,25 +99,23 @@ def evaluate(expression: dict[str, Any], record: dict[str, Any]) -> Any:
     if name == "exists":
         return argument in record
     if name == "not":
-        return not boolean(evaluate(argument, record))
+        return not boolean(child_value(argument))
     if name == "is_null":
-        return evaluate(argument, record) is None
+        return child_value(argument) is None
     if name == "if":
-        selected = (
-            argument[1] if boolean(evaluate(argument[0], record)) else argument[2]
-        )
-        return evaluate(selected, record)
+        selected = argument[1] if boolean(child_value(argument[0])) else argument[2]
+        return child_value(selected)
     if name == "and":
-        return all(boolean(evaluate(child, record)) for child in argument)
+        return all(boolean(child_value(child)) for child in argument)
     if name == "or":
-        return any(boolean(evaluate(child, record)) for child in argument)
+        return any(boolean(child_value(child)) for child in argument)
     if name == "coalesce":
         for child in argument:
-            value = evaluate(child, record)
+            value = child_value(child)
             if value is not None:
                 return value
         return None
-    values = [evaluate(child, record) for child in argument]
+    values = [child_value(child) for child in argument]
     if name in ARITHMETIC:
         left, right = (number(value) for value in values)
         try:
@@ -131,5 +136,9 @@ def evaluate(expression: dict[str, Any], record: dict[str, Any]) -> Any:
     if name == "concat":
         if not all(isinstance(value, str) for value in values):
             raise ValidationError("concat requires string arguments")
+        if max_bytes is not None:
+            projected = 2 + sum(string_bytes(value) - 2 for value in values)
+            if projected > max_bytes:
+                raise ValidationError("concat output exceeds max_bytes")
         return "".join(values)
     raise ValidationError(f"Unsupported expression operator: {name}")

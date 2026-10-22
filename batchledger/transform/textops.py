@@ -4,6 +4,7 @@ from typing import Any
 
 from batchledger.errors import ValidationError
 from batchledger.transform.rows import read_field
+from batchledger.transform.text_budget import available_value_bytes, replace_bounded
 from batchledger.transform.validation import choice, field, keys
 
 
@@ -41,7 +42,9 @@ def validate(operation: dict[str, Any]) -> None:
             raise ValidationError("replace.count must be -1 or a nonnegative integer")
 
 
-def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any]:
+def apply(
+    record: dict[str, Any], operation: dict[str, Any], max_bytes: int | None = None
+) -> dict[str, Any]:
     """Transform a string or preserve an explicitly allowed null."""
     source = operation["field"]
     target = operation.get("target", source)
@@ -62,7 +65,16 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any]:
     elif mode == "casefold":
         result = value.casefold()
     else:
-        result = value.replace(
-            operation["old"], operation["new"], operation.get("count", -1)
+        available = (
+            None
+            if max_bytes is None
+            else available_value_bytes(record, target, max_bytes)
+        )
+        result = replace_bounded(
+            value,
+            operation["old"],
+            operation["new"],
+            operation.get("count", -1),
+            available,
         )
     return dict(record, **{target: result})

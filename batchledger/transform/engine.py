@@ -6,7 +6,7 @@ from typing import Any
 
 from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
-from batchledger.transform import conversion, projection, textops
+from batchledger.transform.operations import apply
 from batchledger.transform.plan import TransformPlan
 from batchledger.transform.rows import copy_record
 
@@ -32,17 +32,16 @@ def iter_transformed(records: Iterable[dict], plan: TransformPlan) -> Iterator[d
             raise ValidationError(f"Input exceeds max_bytes={plan.max_bytes}")
         try:
             for operation in operations:
-                if operation["op"] == "cast":
-                    record = conversion.apply(record, operation)
-                elif operation["op"] == "text":
-                    record = textops.apply(record, operation)
-                else:
-                    record = projection.apply(record, operation)
+                record = apply(record, operation)
+                if record is None:
+                    break
         except ValidationError as exc:
             raise ValidationError(f"Row {index}: {exc}") from exc
+        if record is None:
+            continue
         if len(canonical_json(record).encode("utf-8")) > plan.max_bytes:
             raise ValidationError(f"Output row {index} exceeds max_bytes")
-        yield record
+        yield copy_record(record)
 
 
 def transform_records(records: Iterable[dict], plan: TransformPlan) -> TransformResult:

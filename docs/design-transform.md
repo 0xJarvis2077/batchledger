@@ -30,3 +30,14 @@ are not truncated into integers, and whitespace must be removed explicitly.
 Null is preserved by default; bad values become null only with `on_error: null`.
 Both operations may write a named target; replacing another existing field needs
 `overwrite: true`. A missing source always fails, even under a null-on-error policy.
+
+## Expressions and filtering
+
+`derive` writes a field from an explicit JSON expression tree; `filter` retains rows
+whose `where` expression evaluates to a boolean. Operators include field/literal,
+arithmetic, comparisons, boolean combinations, conditional, concat and coalesce.
+`exists` checks field presence and `is_null` checks the value. There is no eval,
+attribute traversal, import, file access or environment access. Configuration trees
+are limited to 16 nested levels and 256 nodes. Conditional, boolean and coalesce
+operators short-circuit. Equality compares canonical JSON, so `true`, `1` and `1.0`
+are distinct values; numeric ordering permits integer/float comparison.

@@ -6,7 +6,8 @@ import uuid
 
 from batchledger.codec import canonical_json, digest, parse_json
 from batchledger.errors import ConflictError, ValidationError
-from batchledger.pipeline.models import Event, Job
+from batchledger.pipeline.models import Event, Job, Lease
+from batchledger.pipeline.leases import LeaseStore
 from batchledger.pipeline.plan import PipelinePlan
 from batchledger.pipeline.retry import RetryPolicy
 from batchledger.pipeline.schema import install
@@ -22,6 +23,29 @@ class JobQueue:
         self.database = database
         self.clock = clock
         install(database)
+        self._leases = LeaseStore(database)
+
+    def claim(self, worker: str, *, now: float | None = None,
+              lease_seconds: float = 60) -> Lease | None:
+        return self._leases.claim(worker, self.time(now), lease_seconds)
+
+    def heartbeat(self, lease: Lease, *, now: float | None = None,
+                  lease_seconds: float = 60) -> Lease:
+        return self._leases.heartbeat(lease, self.time(now), lease_seconds)
+
+    def checkpoint(self, lease: Lease, step_id: str, result: dict, *,
+                   now: float | None = None) -> Job:
+        return self._leases.checkpoint(lease, step_id, result, self.time(now))
+
+    def complete(self, lease: Lease, result: dict, *, now: float | None = None) -> Job:
+        return self._leases.complete(lease, result, self.time(now))
+
+    def fail(self, lease: Lease, error: str, *, now: float | None = None,
+             retryable: bool = True) -> Job:
+        return self._leases.fail(lease, error, self.time(now), retryable)
+
+    def recover(self, *, now: float | None = None, limit: int = 100) -> int:
+        return self._leases.recover(self.time(now), limit)
 
     def time(self, now: float | None) -> float:
         return timestamp(self.clock() if now is None else now)

@@ -1,3 +1,4 @@
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -72,7 +73,7 @@ class BackupTests(unittest.TestCase):
 
     def test_snapshot_rejects_unrelated_sqlite_database(self):
         unrelated = self.root / "unrelated.sqlite3"
-        with sqlite3.connect(unrelated) as connection:
+        with closing(sqlite3.connect(unrelated)) as connection:
             connection.execute("PRAGMA user_version=1")
             connection.execute("CREATE TABLE other(id)")
         with self.assertRaises(IntegrityError):
@@ -81,7 +82,7 @@ class BackupTests(unittest.TestCase):
     def test_snapshot_rejects_future_version(self):
         snapshot = self.root / "backup.sqlite3"
         backup_catalog(self.catalog.database, snapshot)
-        with sqlite3.connect(snapshot) as connection:
+        with closing(sqlite3.connect(snapshot)) as connection:
             connection.execute("PRAGMA user_version=22")
         with self.assertRaises(IntegrityError):
             check_snapshot(snapshot)

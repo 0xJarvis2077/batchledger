@@ -1,6 +1,5 @@
 """Parsing of the closed quality-rule language."""
 
-import re
 from typing import Any
 
 from batchledger.codec import canonical_json
@@ -9,6 +8,7 @@ from batchledger.quality.config import (
     boolean, check_keys, integer, names, number, object_value, text,
 )
 from batchledger.quality.types import Rule
+from batchledger.quality.pattern import Pattern
 
 RULE_OPTIONS = {
     "required": {"allow_null", "allow_blank"},
@@ -81,16 +81,7 @@ def validate_options(kind: str, opts: dict[str, Any], label: str) -> None:
         pattern = text(opts.get("pattern"), f"{label}.pattern", maximum=256)
         if "ignore_case" in opts:
             boolean(opts["ignore_case"], f"{label}.ignore_case")
-        # Keep the public syntax to linear-shaped patterns. Complex backtracking
-        # constructs are rejected before invoking the standard-library engine.
-        if "(?" in pattern or re.search(r"\\[1-9]", pattern):
-            raise ValidationError(f"{label}: lookaround, groups and backrefs are disabled")
-        if "(" in pattern or ")" in pattern or "|" in pattern:
-            raise ValidationError(f"{label}: grouping and alternation are disabled")
-        try:
-            re.compile(pattern)
-        except re.error as exc:
-            raise ValidationError(f"{label}: invalid regular expression: {exc}") from exc
+        Pattern(pattern, opts.get("ignore_case", False))
     elif kind == "unique":
         names(opts.get("fields"), f"{label}.fields")
         if "ignore_null" in opts:

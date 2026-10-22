@@ -1,0 +1,21 @@
+[project]
+name = "batchledger"
+version = "0.1.0"
+description = "Offline batch data quality and reproducible delivery"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.coverage.run]
+source = ["batchledger"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

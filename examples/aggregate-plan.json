@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "max_rows": 1000,
+  "max_bytes": 1048576,
+  "operations": [
+    {
+      "op": "derive",
+      "field": "amount_cents",
+      "expression": {"multiply": [{"field": "quantity"}, {"field": "unit_price_cents"}]}
+    },
+    {
+      "op": "group",
+      "by": ["region"],
+      "aggregations": {
+        "orders": {"op": "count"},
+        "units": {"op": "sum", "field": "quantity"},
+        "amount_cents": {"op": "sum", "field": "amount_cents"}
+      }
+    },
+    {"op": "sort", "by": [{"field": "region"}]}
+  ]
+}

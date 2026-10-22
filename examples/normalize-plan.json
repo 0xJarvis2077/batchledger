@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "max_rows": 1000,
+  "max_bytes": 1048576,
+  "operations": [
+    {"op": "text", "field": "region", "mode": "strip"},
+    {"op": "text", "field": "region", "mode": "upper"},
+    {"op": "cast", "field": "quantity", "to": "integer"},
+    {"op": "cast", "field": "unit_price_cents", "to": "integer"}
+  ]
+}

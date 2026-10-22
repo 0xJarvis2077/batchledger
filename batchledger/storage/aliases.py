@@ -62,7 +62,7 @@ class AliasRepository:
                     "previous_id": current["dataset_id"] if current else None,
                 },
             )
-        return self.get(label)
+        return Alias(label, identifier, revision, updated)
 
     def list(self) -> list[Alias]:
         return [

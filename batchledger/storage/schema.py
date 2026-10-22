@@ -42,6 +42,23 @@ STATEMENTS = (
 )
 
 
+def validate_structure(connection: sqlite3.Connection) -> None:
+    """Compare core table shapes with the authoritative schema declarations."""
+    expected = sqlite3.connect(":memory:")
+    try:
+        for statement in STATEMENTS:
+            expected.execute(statement)
+        for table in ("datasets", "records", "aliases", "audit"):
+            for pragma in ("table_info", "foreign_key_list"):
+                query = f"PRAGMA {pragma}({table})"
+                actual_rows = [tuple(row) for row in connection.execute(query)]
+                expected_rows = [tuple(row) for row in expected.execute(query)]
+                if actual_rows != expected_rows:
+                    raise IntegrityError(f"catalog schema mismatch in {table}")
+    finally:
+        expected.close()
+
+
 def migrate(connection: sqlite3.Connection) -> None:
     """Initialize schema as one transaction; never overwrite a future schema."""
     version = connection.execute("PRAGMA user_version").fetchone()[0]

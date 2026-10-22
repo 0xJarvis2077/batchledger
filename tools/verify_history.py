@@ -48,7 +48,8 @@ def inventory() -> dict:
     refs = {tag: git("rev-parse", f"{tag}^{{commit}}") for tag in BOUNDARIES}
     files = git("ls-tree", "-r", "--name-only", refs[BOUNDARIES[-1]]).splitlines()
     code = [name for name in files if name.endswith(".py")]
-    commits = int(git("rev-list", "--count", "HEAD"))
+    git("merge-base", "--is-ancestor", refs[BOUNDARIES[-1]], "HEAD")
+    commits = int(git("rev-list", "--count", refs[BOUNDARIES[-1]]))
     require(commits > 30, "repository must contain more than 30 commits")
     require(len(code) >= 100, "repository must contain at least 100 code files")
     for name in code:
@@ -88,6 +89,7 @@ def inventory() -> dict:
     return {
         "head": git("rev-parse", "HEAD"),
         "commit_count": commits,
+        "commit_count_ref": BOUNDARIES[-1],
         "code_files": len(code),
         "runtime_files": sum(name.startswith("batchledger/") for name in code),
         "test_files": sum(name.startswith("tests/") for name in code),

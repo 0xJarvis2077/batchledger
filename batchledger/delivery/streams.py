@@ -1,14 +1,38 @@
 """Bounded byte streams and canonical JSONL interchange."""
 
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 import hashlib
 from pathlib import Path
+import tempfile
 from typing import IO
 
 from batchledger.codec import canonical_json, parse_json
 from batchledger.errors import IntegrityError, ValidationError
 from batchledger.storage.identifiers import object_value
 from batchledger.delivery.options import BundleLimits
+
+
+@contextmanager
+def stable_snapshot(path: Path, maximum: int) -> Iterator[tuple[IO[bytes], dict]]:
+    """Own a bounded private copy so verification and identity use identical bytes.
+
+    The source may change while it is copied; the resulting snapshot is still the
+    sole byte sequence subsequently verified and hashed. No source path is reopened
+    after admission, and the unnamed temporary file is closed on every exit path.
+    """
+    hasher = hashlib.sha256()
+    size = 0
+    with tempfile.TemporaryFile(mode="w+b") as snapshot:
+        with path.open("rb") as source:
+            while chunk := source.read(min(1024 * 1024, maximum - size + 1)):
+                size += len(chunk)
+                if size > maximum:
+                    raise IntegrityError("Bundle exceeds archive byte limit while snapshotting")
+                snapshot.write(chunk)
+                hasher.update(chunk)
+        snapshot.seek(0)
+        yield snapshot, {"sha256": hasher.hexdigest(), "bytes": size}
 
 
 def write_chunks(path: Path, chunks: Iterable[bytes], maximum: int) -> dict:

@@ -1,6 +1,5 @@
 """Independent structural and semantic verification of offline bundles."""
 
-import hashlib
 from pathlib import Path
 import zipfile
 import zlib
@@ -11,7 +10,7 @@ from batchledger.delivery.csv_view import csv_lines
 from batchledger.delivery.manifest import validate_manifest
 from batchledger.delivery.options import BundleLimits
 from batchledger.delivery.provenance import verify_provenance
-from batchledger.delivery.streams import read_jsonl
+from batchledger.delivery.streams import read_jsonl, stable_snapshot
 from batchledger.delivery.zip_safety import (
     inspect_members,
     member_summary,
@@ -69,7 +68,7 @@ def verify_bundle(path: Path, limits: BundleLimits | None = None) -> dict:
     if path.stat().st_size > limits.max_archive_bytes:
         raise IntegrityError("Bundle exceeds archive byte limit")
     try:
-        with path.open("rb") as raw:
+        with stable_snapshot(path, limits.max_archive_bytes) as (raw, snapshot):
             with zipfile.ZipFile(raw) as archive:
                 members = inspect_members(archive, limits)
                 manifest = validate_manifest(
@@ -108,14 +107,6 @@ def verify_bundle(path: Path, limits: BundleLimits | None = None) -> dict:
                     )
                 if manifest["export"]["csv"]:
                     _verify_csv(archive, manifest["export"], limits)
-            raw.seek(0)
-            hasher = hashlib.sha256()
-            size = 0
-            for chunk in iter(lambda: raw.read(1024 * 1024), b""):
-                size += len(chunk)
-                if size > limits.max_archive_bytes:
-                    raise IntegrityError("Bundle grew beyond archive byte limit")
-                hasher.update(chunk)
         return {
             "verified": True,
             "format_version": 1,
@@ -123,8 +114,8 @@ def verify_bundle(path: Path, limits: BundleLimits | None = None) -> dict:
             "rows": count,
             "content_hash": manifest["dataset"]["content_hash"],
             "parent_id": manifest["dataset"]["parent_id"],
-            "sha256": hasher.hexdigest(),
-            "bytes": size,
+            "sha256": snapshot["sha256"],
+            "bytes": snapshot["bytes"],
             "expanded_bytes": total,
             "members": sorted(members),
             "authenticity": "not_authenticated",
@@ -135,5 +126,6 @@ def verify_bundle(path: Path, limits: BundleLimits | None = None) -> dict:
         RuntimeError,
         EOFError,
         zlib.error,
+        OSError,
     ) as exc:
         raise IntegrityError(f"Unreadable or damaged ZIP bundle: {exc}") from exc

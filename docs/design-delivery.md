@@ -77,8 +77,13 @@ sizes, parses strict canonical metadata, checks provenance and recomputes JSONL
 row count. CSV is regenerated from JSONL and compared byte for byte, preventing a
 changed CSV from being accepted merely because its manifest checksum was updated.
 
-The archive's own SHA-256 is computed from the same open file descriptor used for
-verification. No root workspace, network call or credential is needed. The result
+The source is first copied to a bounded private temporary file while its SHA-256
+is computed. Every subsequent verification pass reads that stable copy, so in-place
+changes to the source cannot pair an old dataset identity with a new file hash.
+Temporary disk use is bounded by the archive byte limit and the copy is closed on
+success, failure or interruption. The result identifies the verified snapshot;
+it does not claim that the source path remains unchanged afterward.
+No root workspace, network call or credential is needed. The result
 explicitly says `authenticity: not_authenticated`: integrity hashes cannot prove
 who authored a coherently rewritten bundle. Parent IDs are validated references;
 the parent dataset is not embedded or independently reconstructed by this format.

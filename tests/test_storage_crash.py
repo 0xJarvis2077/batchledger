@@ -25,7 +25,9 @@ with Catalog(Path(sys.argv[1])) as catalog:
         os._exit(9)
     catalog.put("interrupted", records())
 """
-            result = subprocess.run([sys.executable, "-c", program, str(root)], capture_output=True)
+            result = subprocess.run(
+                [sys.executable, "-c", program, str(root)], capture_output=True
+            )
             self.assertEqual(result.returncode, 9, result.stderr)
             with Catalog(root) as catalog:
                 self.assertEqual(catalog.summary()["datasets"], 0)
@@ -37,9 +39,11 @@ with Catalog(Path(sys.argv[1])) as catalog:
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             Workspace.initialize(root)
+
             def write(_: int) -> str:
                 with Catalog(root) as catalog:
                     return catalog.put("shared", ({"n": n} for n in range(40))).id
+
             with ThreadPoolExecutor(max_workers=4) as pool:
                 identities = list(pool.map(write, range(8)))
             self.assertEqual(len(set(identities)), 1)

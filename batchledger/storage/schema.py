@@ -46,7 +46,9 @@ def migrate(connection: sqlite3.Connection) -> None:
     """Initialize schema as one transaction; never overwrite a future schema."""
     version = connection.execute("PRAGMA user_version").fetchone()[0]
     if version > SCHEMA_VERSION:
-        raise IntegrityError(f"catalog version {version} is newer than supported {SCHEMA_VERSION}")
+        raise IntegrityError(
+            f"catalog version {version} is newer than supported {SCHEMA_VERSION}"
+        )
     if version == SCHEMA_VERSION:
         return
     connection.execute("BEGIN IMMEDIATE")

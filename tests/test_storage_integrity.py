@@ -20,17 +20,24 @@ class DatasetIntegrityTests(unittest.TestCase):
             with self.subTest(sql=sql), tempfile.TemporaryDirectory() as folder:
                 with Database(Path(folder) / "db") as database:
                     repository = DatasetRepository(database)
-                    item = repository.put("test", [{"a": 1}, {"b": 2}], {"source": "fixture"})
+                    item = repository.put(
+                        "test", [{"a": 1}, {"b": 2}], {"source": "fixture"}
+                    )
                     database.connection.execute(sql, args)
                     with self.assertRaises(IntegrityError):
                         repository.verify(item.id)
 
     def test_rollback_on_keyboard_interrupt(self):
-        with tempfile.TemporaryDirectory() as folder, Database(Path(folder) / "db") as database:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            Database(Path(folder) / "db") as database,
+        ):
             repository = DatasetRepository(database)
+
             def rows():
                 yield {"a": 1}
                 raise KeyboardInterrupt()
+
             with self.assertRaises(KeyboardInterrupt):
                 repository.put("test", rows())
             self.assertEqual(repository.list(), [])

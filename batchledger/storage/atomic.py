@@ -18,7 +18,9 @@ def atomic_writer(destination: Path, replace: bool = False) -> Iterator[BinaryIO
     """
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".batchledger-", dir=destination.parent)
+    descriptor, temporary = tempfile.mkstemp(
+        prefix=".batchledger-", dir=destination.parent
+    )
     temporary_path = Path(temporary)
     try:
         with os.fdopen(descriptor, "wb") as stream:
@@ -33,7 +35,9 @@ def atomic_writer(destination: Path, replace: bool = False) -> Iterator[BinaryIO
             try:
                 os.link(temporary_path, destination)
             except FileExistsError as exc:
-                raise ConflictError(f"destination already exists: {destination.name}") from exc
+                raise ConflictError(
+                    f"destination already exists: {destination.name}"
+                ) from exc
     finally:
         temporary_path.unlink(missing_ok=True)
 

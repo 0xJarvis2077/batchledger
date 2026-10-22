@@ -3,6 +3,7 @@
 import re
 from typing import Any
 
+from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,127}\Z")
@@ -12,7 +13,9 @@ _DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 def name(value: Any, label: str = "name") -> str:
     """Validate a portable resource name without path or control characters."""
     if not isinstance(value, str) or not _NAME.fullmatch(value):
-        raise ValidationError(f"{label} must start with a letter and use 1-128 safe characters")
+        raise ValidationError(
+            f"{label} must start with a letter and use 1-128 safe characters"
+        )
     return value
 
 
@@ -34,6 +37,8 @@ def object_value(value: Any, label: str = "record") -> dict:
     """Require a JSON object with string keys, including all nested objects."""
     if not isinstance(value, dict):
         raise ValidationError(f"{label} must be an object")
+    # Detect cycles before walking containers; JSON's encoder already tracks them.
+    canonical_json(value)
     pending = [value]
     while pending:
         current = pending.pop()
@@ -43,4 +48,6 @@ def object_value(value: Any, label: str = "record") -> dict:
             pending.extend(current.values())
         elif isinstance(current, list):
             pending.extend(current)
+        elif current is not None and type(current) not in (str, bool, int, float):
+            raise ValidationError(f"{label} contains a non-JSON value")
     return value

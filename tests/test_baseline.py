@@ -21,7 +21,7 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(parse_json(canonical_json(value)), value)
 
     def test_invalid_json_rejected(self):
-        for text in ('{"a":1,"a":2}', 'NaN', '{', 'Infinity'):
+        for text in ('{"a":1,"a":2}', "NaN", "{", "Infinity"):
             with self.subTest(text=text), self.assertRaises(ValidationError):
                 parse_json(text)
 
@@ -36,7 +36,11 @@ class BaselineTests(unittest.TestCase):
             first = build(root, Path(folder) / "first.pyz")
             second = build(root, Path(folder) / "second.pyz")
             self.assertEqual(first.read_bytes(), second.read_bytes())
-            result = subprocess.run([sys.executable, str(first), "--version"],
-                                    capture_output=True, text=True, check=True,
-                                    cwd=folder)
+            result = subprocess.run(
+                [sys.executable, str(first), "--version"],
+                capture_output=True,
+                text=True,
+                check=True,
+                cwd=folder,
+            )
             self.assertEqual(result.stdout.strip(), "0.1.0")

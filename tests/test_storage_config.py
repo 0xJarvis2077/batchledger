@@ -19,9 +19,13 @@ class ConfigTests(unittest.TestCase):
                 WorkspaceConfig.from_dict(value)
 
     def test_bounds(self):
-        for field, value in (("busy_timeout_ms", -1), ("busy_timeout_ms", True),
-                             ("max_record_bytes", 1), ("max_dataset_rows", 0),
-                             ("max_metadata_bytes", 2**30)):
+        for field, value in (
+            ("busy_timeout_ms", -1),
+            ("busy_timeout_ms", True),
+            ("max_record_bytes", 1),
+            ("max_dataset_rows", 0),
+            ("max_metadata_bytes", 2**30),
+        ):
             with self.subTest(field=field), self.assertRaises(ValidationError):
                 WorkspaceConfig.from_dict({field: value})
 

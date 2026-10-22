@@ -10,14 +10,20 @@ from batchledger.errors import ValidationError
 def canonical_json(value: Any) -> str:
     """Encode without whitespace, non-finite numbers, or unordered object keys."""
     try:
-        return json.dumps(value, ensure_ascii=False, sort_keys=True,
-                          separators=(",", ":"), allow_nan=False)
+        return json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
     except (TypeError, ValueError, RecursionError) as exc:
         raise ValidationError(f"Value is not finite JSON: {exc}") from exc
 
 
 def parse_json(text: str) -> Any:
     """Reject duplicate object keys and nonstandard NaN/Infinity literals."""
+
     def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
         for key, value in items:

@@ -26,7 +26,9 @@ class BackupTests(unittest.TestCase):
         manifest = backup_catalog(self.catalog.database, snapshot)
         self.assertEqual(manifest["datasets"], 1)
         self.catalog.put("later", [{"id": 999}])
-        restored = restore_workspace(snapshot, self.root / "restored", expected_sha256=manifest["sha256"])
+        restored = restore_workspace(
+            snapshot, self.root / "restored", expected_sha256=manifest["sha256"]
+        )
         with Catalog(restored.root) as catalog:
             self.assertEqual(catalog.summary()["datasets"], 1)
             self.assertEqual(catalog.resolve("latest").id, item.id)

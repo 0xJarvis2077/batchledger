@@ -1,0 +1,144 @@
+"""Catalog command definitions and thin adapters."""
+
+import argparse
+from pathlib import Path
+
+from batchledger.codec import parse_json
+from batchledger.errors import ValidationError
+from batchledger.storage.backup import backup_catalog, restore_workspace
+from batchledger.storage.catalog import Catalog
+from batchledger.storage.health import verify_catalog
+from batchledger.storage.workspace import Workspace
+
+
+def register(subparsers: argparse._SubParsersAction) -> None:
+    init = subparsers.add_parser("init", help="initialize a workspace")
+    init.set_defaults(handler=initialize)
+    store = subparsers.add_parser("store", help="store a bounded JSON record array")
+    store.add_argument("name")
+    store.add_argument("input", type=Path)
+    store.add_argument("--parent")
+    store.set_defaults(handler=store_records)
+    listing = subparsers.add_parser("list", help="list immutable dataset snapshots")
+    listing.add_argument("--name")
+    listing.add_argument("--after", default="")
+    listing.add_argument("--limit", type=int, default=100)
+    listing.set_defaults(handler=list_datasets)
+    for command, handler, help_text in (
+        ("show", show, "show metadata for a dataset or alias"),
+        ("lineage", show_lineage, "show dataset ancestry"),
+    ):
+        parser = subparsers.add_parser(command, help=help_text)
+        parser.add_argument("reference")
+        parser.set_defaults(handler=handler)
+    rows = subparsers.add_parser("rows", help="read a bounded record page")
+    rows.add_argument("reference")
+    rows.add_argument("--after", type=int, default=-1)
+    rows.add_argument("--limit", type=int, default=100)
+    rows.set_defaults(handler=read_rows)
+    alias = subparsers.add_parser("alias", help="compare-and-swap a named reference")
+    alias.add_argument("name")
+    alias.add_argument("reference")
+    alias.add_argument("--expected-revision", type=int, default=0)
+    alias.set_defaults(handler=set_alias)
+    audit = subparsers.add_parser("audit", help="page the local audit log")
+    audit.add_argument("--after", type=int, default=0)
+    audit.add_argument("--limit", type=int, default=100)
+    audit.set_defaults(handler=read_audit)
+    summary = subparsers.add_parser("summary", help="show catalog inventory")
+    summary.set_defaults(handler=summary_catalog)
+    verify = subparsers.add_parser("verify", help="verify all catalog hashes and pages")
+    verify.set_defaults(handler=verify_storage)
+    backup = subparsers.add_parser(
+        "backup", help="create a consistent standalone SQLite snapshot"
+    )
+    backup.add_argument("destination", type=Path)
+    backup.set_defaults(handler=backup_storage)
+    restore = subparsers.add_parser(
+        "restore", help="restore a snapshot into a new workspace"
+    )
+    restore.add_argument("snapshot", type=Path)
+    restore.add_argument("--sha256")
+    restore.set_defaults(handler=restore_storage)
+
+
+def initialize(args: argparse.Namespace) -> dict:
+    workspace = Workspace.initialize(args.workspace)
+    return {"workspace": str(workspace.root), "initialized": True}
+
+
+def store_records(args: argparse.Namespace) -> dict:
+    if args.input.stat().st_size > 16 * 1024 * 1024:
+        raise ValidationError(
+            "store accepts at most 16 MiB; use ingest for larger sources"
+        )
+    values = parse_json(args.input.read_text(encoding="utf-8"))
+    if not isinstance(values, list):
+        raise ValidationError("store input must be a JSON array of records")
+    with Catalog(args.workspace) as catalog:
+        parent = catalog.resolve(args.parent).id if args.parent else None
+        return catalog.put(args.name, values, parent_id=parent).to_dict()
+
+
+def list_datasets(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        values = catalog.datasets.list(args.name, args.after, args.limit)
+        return {
+            "datasets": [item.to_dict() for item in values],
+            "next_after": values[-1].id if len(values) == args.limit else None,
+        }
+
+
+def show(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return catalog.resolve(args.reference).to_dict()
+
+
+def read_rows(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        values = list(catalog.records(args.reference, args.after, args.limit))
+        return {
+            "records": values,
+            "next_after": args.after + len(values)
+            if len(values) == args.limit
+            else None,
+        }
+
+
+def set_alias(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return catalog.aliases.set(
+            args.name, catalog.resolve(args.reference).id, args.expected_revision
+        ).to_dict()
+
+
+def show_lineage(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return {"lineage": [item.to_dict() for item in catalog.lineage(args.reference)]}
+
+
+def read_audit(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return {"events": catalog.events(args.after, args.limit)}
+
+
+def summary_catalog(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return catalog.summary()
+
+
+def verify_storage(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return verify_catalog(catalog)
+
+
+def backup_storage(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return backup_catalog(catalog.database, args.destination)
+
+
+def restore_storage(args: argparse.Namespace) -> dict:
+    workspace = restore_workspace(
+        args.snapshot, args.workspace, expected_sha256=args.sha256
+    )
+    return {"workspace": str(workspace.root), "restored": True}

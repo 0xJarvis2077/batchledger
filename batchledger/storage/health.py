@@ -15,6 +15,9 @@ def verify_catalog(catalog: Catalog) -> dict:
         for item in page:
             verified.append(catalog.datasets.verify(item.id))
         cursor = page[-1].id
-    return {"verified": True, "datasets": len(verified),
-            "records": sum(item["rows"] for item in verified),
-            "audit": catalog.verify_audit()}
+    return {
+        "verified": True,
+        "datasets": len(verified),
+        "records": sum(item["rows"] for item in verified),
+        "audit": catalog.verify_audit(),
+    }

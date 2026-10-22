@@ -38,12 +38,21 @@ def check_snapshot(path: Path) -> dict:
                 raise IntegrityError(f"unsupported snapshot schema: {version}")
             if connection.execute("PRAGMA foreign_key_check").fetchone():
                 raise IntegrityError("snapshot references missing rows")
-            tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
             if not {"datasets", "records", "aliases", "audit"}.issubset(tables):
                 raise IntegrityError("snapshot is missing catalog tables")
             count = connection.execute("SELECT COUNT(*) FROM datasets").fetchone()[0]
-            return {"schema_version": version, "datasets": count,
-                    "sha256": file_hash(path), "bytes": path.stat().st_size}
+            return {
+                "schema_version": version,
+                "datasets": count,
+                "sha256": file_hash(path),
+                "bytes": path.stat().st_size,
+            }
         finally:
             connection.close()
     except sqlite3.DatabaseError as exc:
@@ -60,7 +69,9 @@ def backup_catalog(database: Database, destination: Path) -> dict:
     if database.connection.in_transaction:
         raise ConflictError("cannot back up during an active transaction")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".snapshot-", dir=destination.parent)
+    descriptor, temporary = tempfile.mkstemp(
+        prefix=".snapshot-", dir=destination.parent
+    )
     os.close(descriptor)
     staging = Path(temporary)
     try:
@@ -82,9 +93,12 @@ def backup_catalog(database: Database, destination: Path) -> dict:
         staging.unlink(missing_ok=True)
 
 
-def restore_workspace(snapshot: Path, destination: Path,
-                      config: WorkspaceConfig | None = None,
-                      expected_sha256: str | None = None) -> Workspace:
+def restore_workspace(
+    snapshot: Path,
+    destination: Path,
+    config: WorkspaceConfig | None = None,
+    expected_sha256: str | None = None,
+) -> Workspace:
     """Restore to a fresh directory; failure leaves no partial destination.
 
     The caller must stop changing the input snapshot. Its checksum is checked

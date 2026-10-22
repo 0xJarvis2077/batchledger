@@ -20,7 +20,8 @@ class Database:
             raise ConflictError("catalog path must not be a symbolic link")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(
-            self.path, isolation_level=None,
+            self.path,
+            isolation_level=None,
             timeout=self.config.busy_timeout_ms / 1000,
         )
         self.connection.row_factory = sqlite3.Row

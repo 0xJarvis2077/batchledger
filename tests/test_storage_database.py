@@ -13,18 +13,26 @@ class DatabaseTests(unittest.TestCase):
             path = Path(folder) / "catalog.db"
             with Database(path) as database:
                 database.check()
-                self.assertEqual(database.connection.execute("PRAGMA user_version").fetchone()[0], 1)
+                self.assertEqual(
+                    database.connection.execute("PRAGMA user_version").fetchone()[0], 1
+                )
             with Database(path) as database:
                 database.check()
 
     def test_rollback_and_nested_transaction_rejection(self):
-        with tempfile.TemporaryDirectory() as folder, Database(Path(folder) / "db") as database:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            Database(Path(folder) / "db") as database,
+        ):
             with self.assertRaises(RuntimeError):
                 with database.transaction() as conn:
                     conn.execute("CREATE TABLE temporary_work (id INTEGER)")
                     raise RuntimeError("fail")
-            self.assertIsNone(database.connection.execute(
-                "SELECT name FROM sqlite_master WHERE name='temporary_work'").fetchone())
+            self.assertIsNone(
+                database.connection.execute(
+                    "SELECT name FROM sqlite_master WHERE name='temporary_work'"
+                ).fetchone()
+            )
             with database.transaction():
                 with self.assertRaises(ConflictError):
                     with database.transaction():

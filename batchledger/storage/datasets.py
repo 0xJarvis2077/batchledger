@@ -2,7 +2,6 @@
 
 from collections.abc import Iterable, Iterator
 import hashlib
-import sqlite3
 import uuid
 
 from batchledger.codec import canonical_json, digest, parse_json
@@ -14,10 +13,19 @@ from batchledger.storage.identifiers import content_id, integer, name, object_va
 from batchledger.storage.models import Dataset
 
 
-def dataset_identity(label: str, content_hash: str, metadata: dict, parent: str | None) -> str:
+def dataset_identity(
+    label: str, content_hash: str, metadata: dict, parent: str | None
+) -> str:
     """Names, lineage and semantic metadata distinguish snapshots of identical rows."""
-    return digest({"version": 1, "name": label, "content_hash": content_hash,
-                   "metadata": metadata, "parent_id": parent})
+    return digest(
+        {
+            "version": 1,
+            "name": label,
+            "content_hash": content_hash,
+            "metadata": metadata,
+            "parent_id": parent,
+        }
+    )
 
 
 class DatasetRepository:
@@ -28,13 +36,20 @@ class DatasetRepository:
 
     def get(self, identifier: str) -> Dataset:
         content_id(identifier)
-        row = self.database.connection.execute("SELECT * FROM datasets WHERE id=?", (identifier,)).fetchone()
+        row = self.database.connection.execute(
+            "SELECT * FROM datasets WHERE id=?", (identifier,)
+        ).fetchone()
         if row is None:
             raise NotFoundError(f"dataset not found: {identifier}")
         return Dataset.from_row(row)
 
-    def put(self, label: str, records: Iterable[dict], metadata: dict | None = None,
-            parent_id: str | None = None) -> Dataset:
+    def put(
+        self,
+        label: str,
+        records: Iterable[dict],
+        metadata: dict | None = None,
+        parent_id: str | None = None,
+    ) -> Dataset:
         """Store one bounded stream atomically, deduplicating identical snapshots.
 
         A temporary identity is visible only within this transaction. The final
@@ -46,7 +61,10 @@ class DatasetRepository:
         details = {} if metadata is None else metadata
         encoded_metadata = canonical_json(details)
         object_value(details, "metadata")
-        if len(encoded_metadata.encode("utf-8")) > self.database.config.max_metadata_bytes:
+        if (
+            len(encoded_metadata.encode("utf-8"))
+            > self.database.config.max_metadata_bytes
+        ):
             raise ValidationError("dataset metadata exceeds workspace limit")
         if parent_id is not None:
             content_id(parent_id)
@@ -55,10 +73,18 @@ class DatasetRepository:
         hasher = hashlib.sha256()
         count = 0
         with self.database.transaction() as connection:
-            if parent_id is not None and connection.execute("SELECT 1 FROM datasets WHERE id=?", (parent_id,)).fetchone() is None:
+            if (
+                parent_id is not None
+                and connection.execute(
+                    "SELECT 1 FROM datasets WHERE id=?", (parent_id,)
+                ).fetchone()
+                is None
+            ):
                 raise NotFoundError("parent dataset does not exist")
-            connection.execute("INSERT INTO datasets VALUES(?,?,?,?,?,?,?)",
-                               (temporary, label, created, 0, "", encoded_metadata, parent_id))
+            connection.execute(
+                "INSERT INTO datasets VALUES(?,?,?,?,?,?,?)",
+                (temporary, label, created, 0, "", encoded_metadata, parent_id),
+            )
             for record in records:
                 if count >= self.database.config.max_dataset_rows:
                     raise ValidationError("dataset row limit exceeded")
@@ -66,27 +92,60 @@ class DatasetRepository:
                 object_value(record)
                 data = encoded.encode("utf-8")
                 if len(data) > self.database.config.max_record_bytes:
-                    raise ValidationError(f"record {count + 1} exceeds workspace byte limit")
+                    raise ValidationError(
+                        f"record {count + 1} exceeds workspace byte limit"
+                    )
                 hasher.update(data + b"\n")
-                connection.execute("INSERT INTO records VALUES(?,?,?,?)",
-                                   (temporary, count, encoded, hashlib.sha256(data).hexdigest()))
+                connection.execute(
+                    "INSERT INTO records VALUES(?,?,?,?)",
+                    (temporary, count, encoded, hashlib.sha256(data).hexdigest()),
+                )
                 count += 1
             content_hash = hasher.hexdigest()
-            identifier = dataset_identity(label, content_hash, parse_json(encoded_metadata), parent_id)
-            existing = connection.execute("SELECT * FROM datasets WHERE id=?", (identifier,)).fetchone()
+            identifier = dataset_identity(
+                label, content_hash, parse_json(encoded_metadata), parent_id
+            )
+            existing = connection.execute(
+                "SELECT * FROM datasets WHERE id=?", (identifier,)
+            ).fetchone()
             if existing is not None:
-                connection.execute("DELETE FROM records WHERE dataset_id=?", (temporary,))
+                connection.execute(
+                    "DELETE FROM records WHERE dataset_id=?", (temporary,)
+                )
                 connection.execute("DELETE FROM datasets WHERE id=?", (temporary,))
                 return Dataset.from_row(existing)
-            connection.execute("INSERT INTO datasets VALUES(?,?,?,?,?,?,?)",
-                               (identifier, label, created, count, content_hash, encoded_metadata, parent_id))
-            connection.execute("UPDATE records SET dataset_id=? WHERE dataset_id=?", (identifier, temporary))
+            connection.execute(
+                "INSERT INTO datasets VALUES(?,?,?,?,?,?,?)",
+                (
+                    identifier,
+                    label,
+                    created,
+                    count,
+                    content_hash,
+                    encoded_metadata,
+                    parent_id,
+                ),
+            )
+            connection.execute(
+                "UPDATE records SET dataset_id=? WHERE dataset_id=?",
+                (identifier, temporary),
+            )
             connection.execute("DELETE FROM datasets WHERE id=?", (temporary,))
-            append_event(connection, "dataset.created", {"id": identifier, "name": label,
-                         "row_count": count, "parent_id": parent_id})
+            append_event(
+                connection,
+                "dataset.created",
+                {
+                    "id": identifier,
+                    "name": label,
+                    "row_count": count,
+                    "parent_id": parent_id,
+                },
+            )
         return self.get(identifier)
 
-    def iter_records(self, identifier: str, after: int = -1, limit: int | None = None) -> Iterator[dict]:
+    def iter_records(
+        self, identifier: str, after: int = -1, limit: int | None = None
+    ) -> Iterator[dict]:
         """Yield an ordered snapshot using a separate connection from writers.
 
         Close the iterator when stopping early to release its snapshot promptly.
@@ -107,7 +166,9 @@ class DatasetRepository:
                 for row in connection.execute(query, parameters):
                     yield parse_json(row[0])
 
-    def list(self, label: str | None = None, after: str = "", limit: int = 100) -> list[Dataset]:
+    def list(
+        self, label: str | None = None, after: str = "", limit: int = 100
+    ) -> list[Dataset]:
         integer(limit, "limit", 1, 1000)
         if after:
             content_id(after)
@@ -119,7 +180,10 @@ class DatasetRepository:
             query += " AND name=?"
             parameters += (label,)
         query += " ORDER BY id LIMIT ?"
-        return [Dataset.from_row(row) for row in self.database.connection.execute(query, parameters + (limit,))]
+        return [
+            Dataset.from_row(row)
+            for row in self.database.connection.execute(query, parameters + (limit,))
+        ]
 
     def verify(self, identifier: str) -> dict:
         """Recompute row, dataset and identity hashes rather than trusting metadata."""
@@ -127,7 +191,10 @@ class DatasetRepository:
             item = self.get(identifier)
             hasher = hashlib.sha256()
             count = 0
-            for row in connection.execute("SELECT * FROM records WHERE dataset_id=? ORDER BY ordinal", (identifier,)):
+            for row in connection.execute(
+                "SELECT * FROM records WHERE dataset_id=? ORDER BY ordinal",
+                (identifier,),
+            ):
                 if row["ordinal"] != count:
                     raise IntegrityError("dataset ordinals are discontinuous")
                 encoded = row["payload"].encode("utf-8")
@@ -139,7 +206,9 @@ class DatasetRepository:
                 count += 1
             if count != item.row_count or hasher.hexdigest() != item.content_hash:
                 raise IntegrityError("dataset count or content hash mismatch")
-            expected = dataset_identity(item.name, item.content_hash, item.metadata, item.parent_id)
+            expected = dataset_identity(
+                item.name, item.content_hash, item.metadata, item.parent_id
+            )
             if expected != identifier:
                 raise IntegrityError("dataset identity mismatch")
             return {"id": identifier, "rows": count, "verified": True}

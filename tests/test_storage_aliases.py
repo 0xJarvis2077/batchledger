@@ -50,5 +50,12 @@ class AliasTests(unittest.TestCase):
         item = self.datasets.put("data", [])
         self.aliases.set("zeta", item.id)
         self.aliases.set("alpha", item.id)
-        self.assertEqual([alias.name for alias in self.aliases.list()], ["alpha", "zeta"])
-        self.assertEqual(self.database.connection.execute("SELECT COUNT(*) FROM audit").fetchone()[0], 3)
+        self.assertEqual(
+            [alias.name for alias in self.aliases.list()], ["alpha", "zeta"]
+        )
+        self.assertEqual(
+            self.database.connection.execute("SELECT COUNT(*) FROM audit").fetchone()[
+                0
+            ],
+            3,
+        )

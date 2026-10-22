@@ -18,11 +18,15 @@ class Workspace:
         if not self.config_path.is_file():
             raise NotFoundError("workspace is not initialized; run init first")
         if self.root.is_symlink() or self.config_path.is_symlink():
-            raise ConflictError("workspace root and configuration must not be symbolic links")
+            raise ConflictError(
+                "workspace root and configuration must not be symbolic links"
+            )
         self.config = WorkspaceConfig.load(self.config_path)
 
     @classmethod
-    def initialize(cls, root: Path, config: WorkspaceConfig | None = None) -> "Workspace":
+    def initialize(
+        cls, root: Path, config: WorkspaceConfig | None = None
+    ) -> "Workspace":
         root = Path(root).expanduser().absolute()
         if root.is_symlink():
             raise ConflictError("workspace root must not be a symbolic link")
@@ -37,7 +41,9 @@ class Workspace:
                 database.check()
             return existing
         if (root / "catalog.sqlite3").exists():
-            raise ConflictError("unmanaged catalog exists without workspace configuration")
+            raise ConflictError(
+                "unmanaged catalog exists without workspace configuration"
+            )
         write_text(config_path, selected.to_json())
         result = cls(root)
         with result.database():

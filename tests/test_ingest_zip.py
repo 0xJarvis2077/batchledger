@@ -23,8 +23,11 @@ class ZipReadingTests(unittest.TestCase):
                 archive.writestr(name, payload)
 
     def test_mixed_adapters_and_deterministic_member_order(self):
-        entries = [("z.jsonl", '{"id":3}\n'), ("a.csv", 'id\n1\n'),
-                   ("m.json", '[{"id":2}]')]
+        entries = [
+            ("z.jsonl", '{"id":3}\n'),
+            ("a.csv", "id\n1\n"),
+            ("m.json", '[{"id":2}]'),
+        ]
         self.write(entries)
         expected = [{"id": "1"}, {"id": 2}, {"id": 3}]
         self.assertEqual(list(read_records(self.path)), expected)
@@ -33,8 +36,10 @@ class ZipReadingTests(unittest.TestCase):
 
     def test_member_selection_is_exact(self):
         self.write([("a.csv", "id\n1"), ("b.csv", "id\n2")])
-        self.assertEqual(list(read_records(self.path, ReadOptions(archive_member="b.csv"))),
-                         [{"id": "2"}])
+        self.assertEqual(
+            list(read_records(self.path, ReadOptions(archive_member="b.csv"))),
+            [{"id": "2"}],
+        )
 
     def test_archive_intake_does_not_extract_files(self):
         self.write([("nested/data.csv", "id\n1")])
@@ -70,7 +75,7 @@ class ZipReadingTests(unittest.TestCase):
             list(read_records(self.path))
 
     def test_cancellation_releases_archive_and_member_handles(self):
-        self.write([("data.jsonl", '{}\n{}\n')])
+        self.write([("data.jsonl", "{}\n{}\n")])
         captured = []
         real_open = ZipFile.open
 
@@ -86,8 +91,10 @@ class ZipReadingTests(unittest.TestCase):
         self.assertTrue(captured[0].closed)
 
     def test_full_read_verifies_even_the_last_member(self):
-        self.write([("a.jsonl", '{}\n'), ("z.csv", "id\nunique-value\n")])
-        self.path.write_bytes(self.path.read_bytes().replace(b"unique-value", b"mutate-value"))
+        self.write([("a.jsonl", "{}\n"), ("z.csv", "id\nunique-value\n")])
+        self.path.write_bytes(
+            self.path.read_bytes().replace(b"unique-value", b"mutate-value")
+        )
         with closing(read_records(self.path)) as rows:
             self.assertEqual(next(rows), {})
             with self.assertRaises(IntakeError):

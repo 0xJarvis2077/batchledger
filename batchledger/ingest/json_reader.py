@@ -28,8 +28,9 @@ def _check_nesting(text: str, limit: int, source: str, line: int | None) -> None
         elif character in "[{":
             depth += 1
             if depth > limit:
-                raise IntakeLimitError("JSON nesting exceeds depth limit",
-                                       source=source, line=line)
+                raise IntakeLimitError(
+                    "JSON nesting exceeds depth limit", source=source, line=line
+                )
         elif character in "]}":
             depth -= 1
 
@@ -44,42 +45,68 @@ def validate_record(
     while pending:
         item, depth = pending.pop()
         if isinstance(item, (dict, list)) and depth > options.max_json_depth:
-            raise IntakeLimitError("JSON nesting exceeds depth limit", source=source,
-                                   line=line)
+            raise IntakeLimitError(
+                "JSON nesting exceeds depth limit", source=source, line=line
+            )
         if isinstance(item, dict):
             if len(item) > options.max_columns:
-                raise IntakeLimitError("JSON object exceeds column limit", source=source,
-                                       line=line)
+                raise IntakeLimitError(
+                    "JSON object exceeds column limit", source=source, line=line
+                )
             for key, child in item.items():
                 if not isinstance(key, str):
-                    raise IntakeError("JSON object keys must be strings", source=source,
-                                      line=line)
+                    raise IntakeError(
+                        "JSON object keys must be strings", source=source, line=line
+                    )
                 if len(key) > options.max_field_chars:
-                    raise IntakeLimitError("JSON key exceeds character limit",
-                                           source=source, line=line)
+                    raise IntakeLimitError(
+                        "JSON key exceeds character limit", source=source, line=line
+                    )
+                try:
+                    key.encode("utf-8")
+                except UnicodeEncodeError as exc:
+                    raise IntakeError(
+                        "JSON keys must contain valid Unicode", source=source, line=line
+                    ) from exc
                 pending.append((child, depth + 1))
         elif isinstance(item, list):
             pending.extend((child, depth + 1) for child in item)
         elif isinstance(item, str):
             if len(item) > options.max_field_chars:
-                raise IntakeLimitError("JSON string exceeds character limit",
-                                       source=source, line=line)
+                raise IntakeLimitError(
+                    "JSON string exceeds character limit", source=source, line=line
+                )
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise IntakeError(
+                    "JSON strings must contain valid Unicode", source=source, line=line
+                ) from exc
         elif isinstance(item, float):
             if not math.isfinite(item):
-                raise IntakeError("JSON numbers must be finite", source=source, line=line)
+                raise IntakeError(
+                    "JSON numbers must be finite", source=source, line=line
+                )
         elif item is not None and type(item) not in (bool, int):
             raise IntakeError("unsupported record value", source=source, line=line)
     return value
 
 
-def _parse(text: str, options: ReadOptions, source: str,
-           line: int | None, *, array: bool = False) -> Any:
+def _parse(
+    text: str,
+    options: ReadOptions,
+    source: str,
+    line: int | None,
+    *,
+    array: bool = False,
+) -> Any:
     _check_nesting(text, options.max_json_depth + int(array), source, line)
     try:
         return parse_json(text)
     except ValidationError as exc:
-        raise IntakeError("invalid strict JSON syntax or duplicate keys",
-                          source=source, line=line) from exc
+        raise IntakeError(
+            "invalid strict JSON syntax or duplicate keys", source=source, line=line
+        ) from exc
 
 
 def jsonl_records(text: TextIO, options: ReadOptions, source: str) -> Iterator[dict]:
@@ -93,11 +120,14 @@ def jsonl_records(text: TextIO, options: ReadOptions, source: str) -> Iterator[d
         if not line.strip():
             if options.skip_blank_lines:
                 continue
-            raise IntakeError("blank JSONL lines are not permitted", source=source,
-                              line=number)
+            raise IntakeError(
+                "blank JSONL lines are not permitted", source=source, line=number
+            )
         count += 1
         if count > options.max_rows:
-            raise IntakeLimitError("source exceeds row limit", source=source, line=number)
+            raise IntakeLimitError(
+                "source exceeds row limit", source=source, line=number
+            )
         value = _parse(line, options, source, number)
         yield validate_record(value, options, source, number)
 

@@ -23,9 +23,13 @@ class OptionsTests(unittest.TestCase):
                             ReadOptions(**{name: value})
 
     def test_invalid_formats_and_encodings(self):
-        for options in ({"format": "yaml"}, {"format": "CSV"},
-                        {"encoding": "unknown-codec"}, {"encoding": ""},
-                        {"encoding": None}):
+        for options in (
+            {"format": "yaml"},
+            {"format": "CSV"},
+            {"encoding": "unknown-codec"},
+            {"encoding": ""},
+            {"encoding": None},
+        ):
             with self.subTest(options=options), self.assertRaises(IntakeError):
                 ReadOptions(**options)
 
@@ -35,8 +39,11 @@ class OptionsTests(unittest.TestCase):
                 ReadOptions(delimiter=value)
 
     def test_strict_types_for_optional_controls(self):
-        for options in ({"skip_blank_lines": 1}, {"archive_member": ""},
-                        {"archive_member": 1}):
+        for options in (
+            {"skip_blank_lines": 1},
+            {"archive_member": ""},
+            {"archive_member": 1},
+        ):
             with self.subTest(options=options), self.assertRaises(IntakeError):
                 ReadOptions(**options)
 

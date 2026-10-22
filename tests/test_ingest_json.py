@@ -20,26 +20,28 @@ class JsonArrayTests(unittest.TestCase):
         return list(read_records(self.path, ReadOptions(**options)))
 
     def test_array_supports_whitespace_and_nested_values(self):
-        self.assertEqual(self.read('[\n {"a":[1,true,null]},\n {"b":{}}\n]'),
-                         [{"a": [1, True, None]}, {"b": {}}])
+        self.assertEqual(
+            self.read('[\n {"a":[1,true,null]},\n {"b":{}}\n]'),
+            [{"a": [1, True, None]}, {"b": {}}],
+        )
 
     def test_empty_array_and_bom(self):
         self.assertEqual(self.read("\ufeff[]\n"), [])
 
     def test_object_document_requires_array_format(self):
-        for value in ('{}', 'null', '1', '"text"'):
+        for value in ("{}", "null", "1", '"text"'):
             with self.subTest(value=value), self.assertRaises(IntakeError):
                 self.read(value)
 
     def test_nonobject_member_rejected_with_record_ordinal(self):
         with self.assertRaises(IntakeError) as error:
-            self.read('[{},1]')
+            self.read("[{},1]")
         self.assertEqual(error.exception.line, 2)
 
     def test_row_limit_checks_entire_array(self):
         with self.assertRaises(IntakeLimitError):
-            self.read('[{},{}]', max_rows=1)
-        self.assertEqual(self.read('[{}]', max_rows=1), [{}])
+            self.read("[{},{}]", max_rows=1)
+        self.assertEqual(self.read("[{}]", max_rows=1), [{}])
 
     def test_json_byte_budget_is_separate_from_file_budget(self):
         with self.assertRaises(IntakeLimitError):
@@ -49,12 +51,13 @@ class JsonArrayTests(unittest.TestCase):
         value = '[{"a":"甲"}]'
         with self.assertRaises(IntakeLimitError):
             self.read(value, max_json_bytes=len(value))
-        self.assertEqual(self.read(value, max_json_bytes=len(value.encode("utf8"))),
-                         [{"a": "甲"}])
+        self.assertEqual(
+            self.read(value, max_json_bytes=len(value.encode("utf8"))), [{"a": "甲"}]
+        )
 
     def test_text_stream_direct_caller_is_bounded(self):
         with self.assertRaises(IntakeLimitError):
-            list(json_records(io.StringIO('[{}]'), ReadOptions(max_json_bytes=3), "s"))
+            list(json_records(io.StringIO("[{}]"), ReadOptions(max_json_bytes=3), "s"))
 
     def test_document_wrapper_does_not_consume_record_depth_budget(self):
         self.assertEqual(self.read('[{"a":1}]', max_json_depth=1), [{"a": 1}])
@@ -62,7 +65,7 @@ class JsonArrayTests(unittest.TestCase):
             self.read('[{"a":{}}]', max_json_depth=1)
 
     def test_duplicate_keys_and_trailing_documents_fail(self):
-        for value in ('[{"a":1,"a":2}]', '[{}] [{}]', '[{}', ''):
+        for value in ('[{"a":1,"a":2}]', "[{}] [{}]", "[{}", ""):
             with self.subTest(value=value), self.assertRaises(IntakeError):
                 self.read(value)
 
@@ -74,10 +77,13 @@ class JsonArrayTests(unittest.TestCase):
     def test_explicit_format_allows_unknown_suffix(self):
         path = self.path.with_suffix(".data")
         path.write_text('[{"a":1}]', encoding="utf8")
-        self.assertEqual(list(read_records(path, ReadOptions(format="json"))),
-                         [{"a": 1}])
+        self.assertEqual(
+            list(read_records(path, ReadOptions(format="json"))), [{"a": 1}]
+        )
 
     def test_alternate_text_encoding(self):
         self.path.write_bytes('[{"name":"甲"}]'.encode("utf-16"))
-        self.assertEqual(list(read_records(self.path, ReadOptions(encoding="utf-16"))),
-                         [{"name": "甲"}])
+        self.assertEqual(
+            list(read_records(self.path, ReadOptions(encoding="utf-16"))),
+            [{"name": "甲"}],
+        )

@@ -26,19 +26,23 @@ def csv_rows(
     def append(value: str) -> None:
         cell.extend(value)
         if len(cell) > options.max_field_chars:
-            raise IntakeLimitError("CSV field exceeds character limit",
-                                   source=source, line=first_line)
+            raise IntakeLimitError(
+                "CSV field exceeds character limit", source=source, line=first_line
+            )
 
     def finish_cell() -> None:
         fields.append("".join(cell))
         cell.clear()
         if len(fields) > options.max_columns:
-            raise IntakeLimitError("CSV row exceeds column limit", source=source,
-                                   line=first_line)
+            raise IntakeLimitError(
+                "CSV row exceeds column limit", source=source, line=first_line
+            )
 
     for line_number, line in enumerate(
         bounded_lines(text, options.max_line_chars, source), start=1
     ):
+        if line_number == 1:
+            line = line.removeprefix("\ufeff")
         newline = ""
         if line.endswith("\r\n"):
             line, newline = line[:-2], "\r\n"
@@ -58,15 +62,21 @@ def csv_rows(
                     finish_cell()
                     state = "start"
                 else:
-                    raise IntakeError("unexpected text after closing CSV quote",
-                                      source=source, line=line_number)
+                    raise IntakeError(
+                        "unexpected text after closing CSV quote",
+                        source=source,
+                        line=line_number,
+                    )
             elif character == options.delimiter:
                 finish_cell()
                 state = "start"
             elif character == '"':
                 if state != "start":
-                    raise IntakeError("quote inside an unquoted CSV field",
-                                      source=source, line=line_number)
+                    raise IntakeError(
+                        "quote inside an unquoted CSV field",
+                        source=source,
+                        line=line_number,
+                    )
                 state = "quoted"
             else:
                 append(character)
@@ -82,16 +92,15 @@ def csv_rows(
                 state = "start"
                 first_line = line_number + 1
     if state == "quoted":
-        raise IntakeError("unterminated quoted CSV field", source=source,
-                          line=first_line)
+        raise IntakeError(
+            "unterminated quoted CSV field", source=source, line=first_line
+        )
     if fields or cell or state != "start":
         finish_cell()
         yield first_line, fields
 
 
-def csv_records(
-    text: TextIO, options: ReadOptions, source: str
-) -> Iterator[dict]:
+def csv_records(text: TextIO, options: ReadOptions, source: str) -> Iterator[dict]:
     """Yield objects with exact, nonempty, unique header names and string cells."""
     headers: list[str] | None = None
     count = 0
@@ -99,25 +108,30 @@ def csv_records(
         if not values:
             if options.skip_blank_lines:
                 continue
-            raise IntakeError("blank CSV rows are not permitted", source=source,
-                              line=line)
+            raise IntakeError(
+                "blank CSV rows are not permitted", source=source, line=line
+            )
         if headers is None:
             values[0] = values[0].removeprefix("\ufeff")
             if any(not name.strip() for name in values):
-                raise IntakeError("CSV headers must be nonempty", source=source,
-                                  line=line)
+                raise IntakeError(
+                    "CSV headers must be nonempty", source=source, line=line
+                )
             if len(set(values)) != len(values):
-                raise IntakeError("CSV headers must be unique", source=source,
-                                  line=line)
+                raise IntakeError(
+                    "CSV headers must be unique", source=source, line=line
+                )
             headers = values
             continue
         if len(values) != len(headers):
-            raise IntakeError(f"CSV row has {len(values)} cells; expected {len(headers)}",
-                              source=source, line=line)
+            raise IntakeError(
+                f"CSV row has {len(values)} cells; expected {len(headers)}",
+                source=source,
+                line=line,
+            )
         count += 1
         if count > options.max_rows:
-            raise IntakeLimitError("source exceeds row limit", source=source,
-                                   line=line)
+            raise IntakeLimitError("source exceeds row limit", source=source, line=line)
         yield dict(zip(headers, values))
     if headers is None:
         raise IntakeError("CSV source has no header", source=source)

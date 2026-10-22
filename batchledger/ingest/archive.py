@@ -35,10 +35,14 @@ def check_directory_budget(path: Path, options: ReadOptions) -> None:
     marker = tail.rfind(b"PK\x05\x06")
     if marker < 0 or len(tail) - marker < 22:
         raise IntakeError("ZIP end-of-directory record is missing", source=path.name)
-    values = struct.unpack("<4s4H2LH", tail[marker:marker + 22])
-    _, disk, directory_disk, disk_count, total_count, metadata_size, offset, comment = values
+    values = struct.unpack("<4s4H2LH", tail[marker : marker + 22])
+    _, disk, directory_disk, disk_count, total_count, metadata_size, offset, comment = (
+        values
+    )
     if marker + 22 + comment != len(tail):
-        raise IntakeError("ZIP end-of-directory length is inconsistent", source=path.name)
+        raise IntakeError(
+            "ZIP end-of-directory length is inconsistent", source=path.name
+        )
     if disk or directory_disk or disk_count != total_count:
         raise IntakeError("multi-volume ZIP archives are unsupported", source=path.name)
     if total_count == 65535 or metadata_size == 0xFFFFFFFF or offset == 0xFFFFFFFF:
@@ -53,10 +57,16 @@ def check_directory_budget(path: Path, options: ReadOptions) -> None:
 
 def _portable_name(info: ZipInfo, source: str) -> str:
     name = info.orig_filename
-    if not name or any(ord(character) < 32 or ord(character) == 127 for character in name):
-        raise IntakeError("ZIP member has an empty or control-character name", source=source)
+    if not name or any(
+        ord(character) < 32 or ord(character) == 127 for character in name
+    ):
+        raise IntakeError(
+            "ZIP member has an empty or control-character name", source=source
+        )
     if "\\" in name or ":" in name or name.startswith("/"):
-        raise IntakeError("ZIP member path is not a portable relative path", source=source)
+        raise IntakeError(
+            "ZIP member path is not a portable relative path", source=source
+        )
     parts = name.rstrip("/").split("/")
     if any(part in ("", ".", "..") or part.endswith((" ", ".")) for part in parts):
         raise IntakeError("ZIP member path contains unsafe components", source=source)
@@ -65,7 +75,9 @@ def _portable_name(info: ZipInfo, source: str) -> str:
     return unicodedata.normalize("NFC", name.rstrip("/")).casefold()
 
 
-def admit_members(archive: ZipFile, options: ReadOptions, source: str) -> list[ArchiveMember]:
+def admit_members(
+    archive: ZipFile, options: ReadOptions, source: str
+) -> list[ArchiveMember]:
     """Validate every directory entry, then choose supported data files.
 
     Unsupported file extensions are ignored only after the same security and
@@ -81,11 +93,15 @@ def admit_members(archive: ZipFile, options: ReadOptions, source: str) -> list[A
     for info in entries:
         normalized = _portable_name(info, source)
         if normalized in seen:
-            raise IntakeError("ZIP contains duplicate or colliding member names", source=source)
+            raise IntakeError(
+                "ZIP contains duplicate or colliding member names", source=source
+            )
         seen.add(normalized)
         mode = stat.S_IFMT(info.external_attr >> 16)
         if mode not in (0, stat.S_IFREG, stat.S_IFDIR):
-            raise IntakeError("ZIP links and special-file members are forbidden", source=source)
+            raise IntakeError(
+                "ZIP links and special-file members are forbidden", source=source
+            )
         if (mode == stat.S_IFDIR and not info.is_dir()) or (
             mode == stat.S_IFREG and info.is_dir()
         ):
@@ -98,20 +114,29 @@ def admit_members(archive: ZipFile, options: ReadOptions, source: str) -> list[A
             raise IntakeLimitError("ZIP member exceeds byte limit", source=source)
         total += info.file_size
         if total > options.max_archive_bytes:
-            raise IntakeLimitError("ZIP exceeds total expanded byte limit", source=source)
+            raise IntakeLimitError(
+                "ZIP exceeds total expanded byte limit", source=source
+            )
         if info.file_size > options.max_compression_ratio * info.compress_size:
-            raise IntakeLimitError("ZIP member exceeds compression ratio limit", source=source)
+            raise IntakeLimitError(
+                "ZIP member exceeds compression ratio limit", source=source
+            )
         if info.is_dir():
             if info.file_size:
                 raise IntakeError("ZIP directory contains data bytes", source=source)
             continue
         format_name = formats.get(PurePosixPath(info.filename).suffix.lower())
         if format_name:
-            members.append(ArchiveMember(info.filename, format_name, info.file_size,
-                                         info.compress_size))
+            members.append(
+                ArchiveMember(
+                    info.filename, format_name, info.file_size, info.compress_size
+                )
+            )
     members.sort(key=lambda item: item.name)
     if options.archive_member is not None:
         members = [item for item in members if item.name == options.archive_member]
     if not members:
-        raise IntakeError("ZIP contains no selected supported data members", source=source)
+        raise IntakeError(
+            "ZIP contains no selected supported data members", source=source
+        )
     return members

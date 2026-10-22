@@ -20,31 +20,36 @@ class CsvTests(unittest.TestCase):
         return list(read_records(self.path, ReadOptions(**options)))
 
     def test_cells_remain_strings(self):
-        self.assertEqual(self.read("code,active,amount\n001,true,1.00\n"),
-                         [{"code": "001", "active": "true", "amount": "1.00"}])
+        self.assertEqual(
+            self.read("code,active,amount\n001,true,1.00\n"),
+            [{"code": "001", "active": "true", "amount": "1.00"}],
+        )
 
     def test_unicode_header_and_empty_cell(self):
-        self.assertEqual(self.read("名称,描述\n合成样本,\n"),
-                         [{"名称": "合成样本", "描述": ""}])
+        self.assertEqual(
+            self.read("名称,描述\n合成样本,\n"), [{"名称": "合成样本", "描述": ""}]
+        )
 
     def test_bom_is_not_part_of_first_header(self):
-        self.assertEqual(self.read("\ufeffid,name\n1,A\n"),
-                         [{"id": "1", "name": "A"}])
+        self.assertEqual(self.read("\ufeffid,name\n1,A\n"), [{"id": "1", "name": "A"}])
 
     def test_explicit_utf8_also_removes_initial_bom(self):
         self.assertEqual(self.read("\ufeffid\n1\n", encoding="utf8"), [{"id": "1"}])
 
     def test_multiline_cell_preserves_crlf(self):
-        self.assertEqual(self.read('id,note\r\n1,"a\r\nb"\r\n'),
-                         [{"id": "1", "note": "a\r\nb"}])
+        self.assertEqual(
+            self.read('id,note\r\n1,"a\r\nb"\r\n'), [{"id": "1", "note": "a\r\nb"}]
+        )
 
     def test_escaped_quotes_and_delimiters(self):
-        self.assertEqual(self.read('id,note\n1,"a,""b"""\n'),
-                         [{"id": "1", "note": 'a,"b"'}])
+        self.assertEqual(
+            self.read('id,note\n1,"a,""b"""\n'), [{"id": "1", "note": 'a,"b"'}]
+        )
 
     def test_custom_delimiter(self):
-        self.assertEqual(self.read("id;name\n1;A\n", delimiter=";"),
-                         [{"id": "1", "name": "A"}])
+        self.assertEqual(
+            self.read("id;name\n1;A\n", delimiter=";"), [{"id": "1", "name": "A"}]
+        )
 
     def test_header_only_is_valid_empty_dataset(self):
         self.assertEqual(self.read("id,name"), [])
@@ -61,8 +66,10 @@ class CsvTests(unittest.TestCase):
 
     def test_empty_headers_are_rejected(self):
         for content in (",name\n1,A\n", "id,  \n1,A\n", '"",name\n1,A\n'):
-            with self.subTest(content=content), self.assertRaisesRegex(IntakeError,
-                                                                      "nonempty"):
+            with (
+                self.subTest(content=content),
+                self.assertRaisesRegex(IntakeError, "nonempty"),
+            ):
                 self.read(content)
 
     def test_width_mismatch_has_line_and_expected_count(self):
@@ -80,8 +87,9 @@ class CsvTests(unittest.TestCase):
     def test_blank_rows_require_explicit_policy(self):
         with self.assertRaisesRegex(IntakeError, "blank"):
             self.read("id\n\n1\n")
-        self.assertEqual(self.read("\nid\n\n1\n\n", skip_blank_lines=True),
-                         [{"id": "1"}])
+        self.assertEqual(
+            self.read("\nid\n\n1\n\n", skip_blank_lines=True), [{"id": "1"}]
+        )
 
     def test_empty_source_has_no_schema(self):
         for content in ("", "\n\n"):
@@ -92,8 +100,12 @@ class CsvTests(unittest.TestCase):
         self.assertEqual(self.read(" id ,ID\n1,2\n"), [{" id ": "1", "ID": "2"}])
 
     def test_standard_writer_roundtrip(self):
-        rows = [["a", "b", "c"], ["", "a,b", 'say "hello"'],
-                ["é", "two\nlines", "end"], ["tab\t", "space ", "001"]]
+        rows = [
+            ["a", "b", "c"],
+            ["", "a,b", 'say "hello"'],
+            ["é", "two\nlines", "end"],
+            ["tab\t", "space ", "001"],
+        ]
         output = io.StringIO(newline="")
         writer = csv.writer(output)
         writer.writerows(rows)

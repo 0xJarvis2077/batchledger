@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 import io
-from typing import BinaryIO, TextIO
+from typing import Any, IO, TextIO
 
 from batchledger.ingest.errors import IntakeError, IntakeLimitError
 
@@ -11,7 +11,7 @@ from batchledger.ingest.errors import IntakeError, IntakeLimitError
 class LimitedReader(io.RawIOBase):
     """Own a binary stream and reject reads beyond an inclusive byte limit."""
 
-    def __init__(self, raw: BinaryIO, limit: int, source: str):
+    def __init__(self, raw: IO[bytes], limit: int, source: str):
         super().__init__()
         self.raw = raw
         self.limit = limit
@@ -21,14 +21,14 @@ class LimitedReader(io.RawIOBase):
     def readable(self) -> bool:
         return True
 
-    def readinto(self, buffer: bytearray) -> int:
+    def readinto(self, buffer: Any) -> int:
         self._checkClosed()
         requested = min(len(buffer), self.limit - self.consumed + 1)
         data = self.raw.read(requested)
         self.consumed += len(data)
         if self.consumed > self.limit:
             raise IntakeLimitError("source exceeds byte limit", source=self.source)
-        buffer[:len(data)] = data
+        buffer[: len(data)] = data
         return len(data)
 
     def close(self) -> None:
@@ -41,16 +41,19 @@ class LimitedReader(io.RawIOBase):
 
 @contextmanager
 def text_stream(
-    raw: BinaryIO, *, limit: int, encoding: str, source: str
+    raw: IO[bytes], *, limit: int, encoding: str, source: str
 ) -> Iterator[TextIO]:
     """Decode strictly and close all stream layers, including on cancellation."""
     bounded = LimitedReader(raw, limit, source)
-    with io.TextIOWrapper(io.BufferedReader(bounded), encoding=encoding, newline="") as text:
+    with io.TextIOWrapper(
+        io.BufferedReader(bounded), encoding=encoding, newline=""
+    ) as text:
         try:
             yield text
         except UnicodeError as exc:
-            raise IntakeError("source cannot be decoded with selected encoding",
-                              source=source) from exc
+            raise IntakeError(
+                "source cannot be decoded with selected encoding", source=source
+            ) from exc
 
 
 def bounded_lines(text: TextIO, max_chars: int, source: str) -> Iterator[str]:
@@ -66,9 +69,11 @@ def bounded_lines(text: TextIO, max_chars: int, source: str) -> Iterator[str]:
             return
         number += 1
         if len(line) > max_chars:
-            raise IntakeLimitError("physical line exceeds character limit",
-                                   source=source, line=number)
+            raise IntakeLimitError(
+                "physical line exceeds character limit", source=source, line=number
+            )
         if "\x00" in line:
-            raise IntakeError("NUL characters are not permitted", source=source,
-                              line=number)
+            raise IntakeError(
+                "NUL characters are not permitted", source=source, line=number
+            )
         yield line

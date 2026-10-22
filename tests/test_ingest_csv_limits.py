@@ -26,8 +26,9 @@ class CsvLimitTests(unittest.TestCase):
             self.read("id\n1\n2\n", max_rows=1)
 
     def test_blank_skips_do_not_consume_record_budget(self):
-        self.assertEqual(self.read("id\n\n1\n", max_rows=1, skip_blank_lines=True),
-                         [{"id": "1"}])
+        self.assertEqual(
+            self.read("id\n\n1\n", max_rows=1, skip_blank_lines=True), [{"id": "1"}]
+        )
 
     def test_column_limit_applies_to_header_and_rows(self):
         with self.assertRaises(IntakeLimitError):
@@ -46,8 +47,9 @@ class CsvLimitTests(unittest.TestCase):
 
     def test_large_field_does_not_use_stdlib_global_limit(self):
         content = "x" * 140_000
-        self.assertEqual(self.read("a\n" + content, max_field_chars=150_000),
-                         [{"a": content}])
+        self.assertEqual(
+            self.read("a\n" + content, max_field_chars=150_000), [{"a": content}]
+        )
 
     def test_physical_line_limit_includes_newline(self):
         with self.assertRaises(IntakeLimitError):

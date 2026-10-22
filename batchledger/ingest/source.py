@@ -25,13 +25,19 @@ def detect_format(path: Path, explicit: str | None = None) -> str:
     if explicit is not None:
         return explicit
     extension = path.suffix.lower()
-    aliases = {".csv": "csv", ".jsonl": "jsonl", ".ndjson": "jsonl",
-               ".json": "json", ".zip": "zip"}
+    aliases = {
+        ".csv": "csv",
+        ".jsonl": "jsonl",
+        ".ndjson": "jsonl",
+        ".json": "json",
+        ".zip": "zip",
+    }
     try:
         return aliases[extension]
     except KeyError as exc:
-        raise IntakeError("unsupported source extension; specify format explicitly",
-                          source=path.name) from exc
+        raise IntakeError(
+            "unsupported source extension; specify format explicitly", source=path.name
+        ) from exc
 
 
 def validate_source(path: Path, options: ReadOptions) -> int:
@@ -59,7 +65,9 @@ def fingerprint(path: Path, options: ReadOptions | None = None) -> str:
             while chunk := stream.read(64 * 1024):
                 consumed += len(chunk)
                 if consumed > options.max_file_bytes:
-                    raise IntakeLimitError("source exceeds byte limit", source=path.name)
+                    raise IntakeLimitError(
+                        "source exceeds byte limit", source=path.name
+                    )
                 digest.update(chunk)
             after = os.fstat(stream.fileno())
     except OSError as exc:
@@ -67,7 +75,9 @@ def fingerprint(path: Path, options: ReadOptions | None = None) -> str:
     first_signature = (before.st_size, before.st_mtime_ns, before.st_ino)
     last_signature = (after.st_size, after.st_mtime_ns, after.st_ino)
     if first_signature != last_signature or consumed != after.st_size:
-        raise IntakeError("source changed while computing fingerprint", source=path.name)
+        raise IntakeError(
+            "source changed while computing fingerprint", source=path.name
+        )
     return digest.hexdigest()
 
 
@@ -75,5 +85,6 @@ def inspect_source(path: Path, options: ReadOptions | None = None) -> SourceInfo
     """Return an auditable identity; caller decides how to persist provenance."""
     options = options or ReadOptions()
     size = validate_source(path, options)
-    return SourceInfo(path.name, detect_format(path, options.format), size,
-                      fingerprint(path, options))
+    return SourceInfo(
+        path.name, detect_format(path, options.format), size, fingerprint(path, options)
+    )

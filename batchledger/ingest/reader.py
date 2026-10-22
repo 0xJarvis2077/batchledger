@@ -24,6 +24,10 @@ def read_records(path: Path, options: ReadOptions | None = None) -> Iterator[dic
     if format_name == "zip":
         yield from zip_records(path, options)
         return
+    if options.archive_member is not None:
+        raise IntakeError(
+            "archive_member is only valid for ZIP inputs", source=path.name
+        )
     adapters = {"csv": csv_records, "jsonl": jsonl_records, "json": json_records}
     if format_name not in adapters:
         raise IntakeError("this format adapter is not available", source=path.name)
@@ -31,8 +35,9 @@ def read_records(path: Path, options: ReadOptions | None = None) -> Iterator[dic
     if format_name == "json":
         limit = min(limit, options.max_json_bytes)
     try:
-        with text_stream(path.open("rb"), limit=limit,
-                         encoding=options.encoding, source=path.name) as text:
+        with text_stream(
+            path.open("rb"), limit=limit, encoding=options.encoding, source=path.name
+        ) as text:
             yield from adapters[format_name](text, options, path.name)
     except OSError as exc:
         raise IntakeError("source cannot be read", source=path.name) from exc

@@ -44,10 +44,14 @@ class ReadOptions:
             raise IntakeError("encoding must be a nonempty codec name")
         try:
             codecs.lookup(self.encoding)
-        except LookupError as exc:
-            raise IntakeError("encoding is not a known Python codec") from exc
-        if (not isinstance(self.delimiter, str) or len(self.delimiter) != 1
-                or self.delimiter in '\r\n\x00"'):
+            "".encode(self.encoding)
+        except (LookupError, TypeError) as exc:
+            raise IntakeError("encoding is not a supported text codec") from exc
+        if (
+            not isinstance(self.delimiter, str)
+            or len(self.delimiter) != 1
+            or self.delimiter in '\r\n\x00"'
+        ):
             raise IntakeError("delimiter must be one non-quote, non-newline character")
         if type(self.skip_blank_lines) is not bool:
             raise IntakeError("skip_blank_lines must be a boolean")

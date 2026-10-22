@@ -8,7 +8,12 @@ import unittest
 import warnings
 from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile, ZipInfo
 
-from batchledger.ingest import IntakeError, IntakeLimitError, ReadOptions, inspect_archive
+from batchledger.ingest import (
+    IntakeError,
+    IntakeLimitError,
+    ReadOptions,
+    inspect_archive,
+)
 from batchledger.ingest.archive import admit_members
 
 
@@ -37,9 +42,18 @@ class ArchiveAdmissionTests(unittest.TestCase):
         self.assertEqual(inspect_archive(self.path)[0].name, "records/data.json")
 
     def test_traversal_and_platform_alias_paths_are_rejected(self):
-        names = ["../data.csv", "/data.csv", "a/../data.csv", "./data.csv",
-                 "a//data.csv", "C:data.csv", "a\\data.csv", "a./data.csv",
-                 "a /data.csv", "a\x01.csv"]
+        names = [
+            "../data.csv",
+            "/data.csv",
+            "a/../data.csv",
+            "./data.csv",
+            "a//data.csv",
+            "C:data.csv",
+            "a\\data.csv",
+            "a./data.csv",
+            "a /data.csv",
+            "a\x01.csv",
+        ]
         for name in names:
             with self.subTest(name=name):
                 self.write([(name, "id\n1")])
@@ -47,8 +61,7 @@ class ArchiveAdmissionTests(unittest.TestCase):
                     inspect_archive(self.path)
 
     def test_exact_case_and_unicode_collisions_are_rejected(self):
-        for names in (("a.csv", "a.csv"), ("A.csv", "a.csv"),
-                      ("é.csv", "e\u0301.csv")):
+        for names in (("a.csv", "a.csv"), ("A.csv", "a.csv"), ("é.csv", "e\u0301.csv")):
             with self.subTest(names=names):
                 self.write([(name, "id\n1") for name in names])
                 with self.assertRaisesRegex(IntakeError, "colliding"):

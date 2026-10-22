@@ -43,8 +43,9 @@ class SourceTests(unittest.TestCase):
         path.write_text("{}", encoding="utf8")
         with self.assertRaises(IntakeError):
             inspect_source(path)
-        self.assertEqual(inspect_source(path, ReadOptions(format="json")).format,
-                         "json")
+        self.assertEqual(
+            inspect_source(path, ReadOptions(format="json")).format, "json"
+        )
 
     def test_suffix_aliases_and_case(self):
         self.assertEqual(detect_format(Path("DATA.CSV")), "csv")
@@ -63,5 +64,7 @@ class SourceTests(unittest.TestCase):
         path.write_bytes(b"1234")
         with self.assertRaises(IntakeLimitError):
             fingerprint(path, ReadOptions(max_file_bytes=3))
-        self.assertEqual(fingerprint(path, ReadOptions(max_file_bytes=4)),
-                         hashlib.sha256(b"1234").hexdigest())
+        self.assertEqual(
+            fingerprint(path, ReadOptions(max_file_bytes=4)),
+            hashlib.sha256(b"1234").hexdigest(),
+        )

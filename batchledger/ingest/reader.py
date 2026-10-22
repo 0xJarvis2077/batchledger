@@ -5,6 +5,7 @@ from pathlib import Path
 
 from batchledger.ingest.csv_reader import csv_records
 from batchledger.ingest.errors import IntakeError
+from batchledger.ingest.json_reader import json_records, jsonl_records
 from batchledger.ingest.options import ReadOptions
 from batchledger.ingest.source import detect_format, validate_source
 from batchledger.ingest.streams import text_stream
@@ -19,11 +20,15 @@ def read_records(path: Path, options: ReadOptions | None = None) -> Iterator[dic
     options = options or ReadOptions()
     validate_source(path, options)
     format_name = detect_format(path, options.format)
-    if format_name != "csv":
+    adapters = {"csv": csv_records, "jsonl": jsonl_records, "json": json_records}
+    if format_name not in adapters:
         raise IntakeError("this format adapter is not available", source=path.name)
+    limit = options.max_file_bytes
+    if format_name == "json":
+        limit = min(limit, options.max_json_bytes)
     try:
-        with text_stream(path.open("rb"), limit=options.max_file_bytes,
+        with text_stream(path.open("rb"), limit=limit,
                          encoding=options.encoding, source=path.name) as text:
-            yield from csv_records(text, options, path.name)
+            yield from adapters[format_name](text, options, path.name)
     except OSError as exc:
         raise IntakeError("source cannot be read", source=path.name) from exc

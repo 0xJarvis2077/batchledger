@@ -69,7 +69,11 @@ JSONL always preserves the originals.
 
 ## Independent verification and threat boundary
 
-Verification opens the ZIP without extracting members. It rejects unsupported
+Before constructing Python ZIP entry objects, verification reads the bounded EOCD
+tail and scans at most four central-directory headers. Declared and actual entry
+counts, metadata sizes, offsets and fixed member names must agree. Multipart,
+ZIP64 and prefixed archives are outside the version-one delivery contract.
+Verification then opens the ZIP without extracting members. It rejects unsupported
 names, duplicates, symlinks/devices/directories, encrypted files, unsupported
 compression methods, oversized declarations and excessive compression ratios
 before reading member contents. It then hashes actual expanded bytes, verifies

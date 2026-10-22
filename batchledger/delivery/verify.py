@@ -14,6 +14,7 @@ from batchledger.delivery.streams import read_jsonl, stable_snapshot
 from batchledger.delivery.zip_safety import (
     inspect_members,
     member_summary,
+    preflight_directory,
     small_member,
 )
 
@@ -69,6 +70,7 @@ def verify_bundle(path: Path, limits: BundleLimits | None = None) -> dict:
         raise IntegrityError("Bundle exceeds archive byte limit")
     try:
         with stable_snapshot(path, limits.max_archive_bytes) as (raw, snapshot):
+            preflight_directory(raw)
             with zipfile.ZipFile(raw) as archive:
                 members = inspect_members(archive, limits)
                 manifest = validate_manifest(

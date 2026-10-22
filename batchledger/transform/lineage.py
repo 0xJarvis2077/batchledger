@@ -108,6 +108,7 @@ def verify_receipt(records: list[dict], lineage: dict[str, Any]) -> None:
     if not isinstance(stages, list):
         raise IntegrityError("stages must be a list")
     previous_digest, previous_count = input_digest, input_count
+    previous_bytes = output_bytes
     for index, stage in enumerate(stages, 1):
         expected = {
             "index",
@@ -135,6 +136,10 @@ def verify_receipt(records: list[dict], lineage: dict[str, Any]) -> None:
             raise IntegrityError("Stage receipt chain is discontinuous")
         previous_digest = _digest(stage["output_digest"], "stage output_digest")
         previous_count = _nonnegative(stage["output_count"], "stage output_count")
-        _nonnegative(stage["output_bytes"], "stage output_bytes")
-    if (previous_digest, previous_count) != (output_digest, output_count):
+        previous_bytes = _nonnegative(stage["output_bytes"], "stage output_bytes")
+    if (previous_digest, previous_count, previous_bytes) != (
+        output_digest,
+        output_count,
+        output_bytes,
+    ):
         raise IntegrityError("Final stage does not match output receipt")

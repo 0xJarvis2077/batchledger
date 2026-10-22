@@ -41,3 +41,19 @@ attribute traversal, import, file access or environment access. Configuration tr
 are limited to 16 nested levels and 256 nodes. Conditional, boolean and coalesce
 operators short-circuit. Equality compares canonical JSON, so `true`, `1` and `1.0`
 are distinct values; numeric ordering permits integer/float comparison.
+
+## Global operations
+
+`sort`, `dedupe`, `group` and `lookup` use the materialized API and are rejected by
+the streaming API before input consumption. Every intermediate is subject to the
+plan budgets. Sorting is stable and places null independently of direction;
+remaining categories are boolean, number, string. Dedupe retains the first key's
+position, picks first/last data according to policy, and merges source identities.
+Group results use canonical key order. `count` counts rows; field aggregations
+ignore nulls but reject missing fields. An empty global group produces count/sum 0
+and mean/min/max null. Keyed groups of an empty input produce no rows.
+
+Lookup supports only many-to-one joins against at most 10000 inline records.
+Duplicate right-side keys fail during plan validation. Left joins insert null for
+unmatched selected columns; inner joins drop unmatched rows. The plan fingerprint
+includes reference records, so changing enrichment data changes the plan identity.

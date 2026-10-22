@@ -3,8 +3,11 @@
 from typing import Any
 
 from batchledger.errors import ValidationError
-from batchledger.transform import conversion, expressions, projection, textops
+from batchledger.transform import conversion, expressions, grouping, lookup, ordering, projection, textops
 from batchledger.transform.validation import field, keys
+
+
+GLOBAL_NAMES = {"sort", "dedupe", "group", "lookup"}
 
 
 def validate(operation: dict[str, Any]) -> None:
@@ -27,6 +30,12 @@ def validate(operation: dict[str, Any]) -> None:
     elif name == "filter":
         keys(operation, {"op", "where"}, set(), name)
         expressions.validate(operation["where"])
+    elif name in {"sort", "dedupe"}:
+        ordering.validate(operation)
+    elif name == "group":
+        grouping.validate(operation)
+    elif name == "lookup":
+        lookup.validate(operation)
     else:
         raise ValidationError(f"Unknown operation: {name}")
 
@@ -49,3 +58,17 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any] |
         value = expressions.evaluate(operation["expression"], record)
         return dict(record, **{target: value})
     raise ValidationError(f"Unknown operation: {name}")
+
+
+def apply_batch(rows: list, operation: dict[str, Any]) -> list:
+    """Dispatch global operations while retaining provenance envelopes."""
+    name = operation["op"]
+    if name == "sort":
+        return ordering.sort_rows(rows, operation)
+    if name == "dedupe":
+        return ordering.deduplicate(rows, operation)
+    if name == "group":
+        return grouping.group_rows(rows, operation)
+    if name == "lookup":
+        return lookup.lookup_rows(rows, operation)
+    raise ValidationError(f"Not a batch operation: {name}")

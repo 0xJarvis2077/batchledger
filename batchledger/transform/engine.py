@@ -6,9 +6,9 @@ from typing import Any
 
 from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
-from batchledger.transform.operations import apply
+from batchledger.transform.operations import GLOBAL_NAMES, apply, apply_batch
 from batchledger.transform.plan import TransformPlan
-from batchledger.transform.rows import copy_record
+from batchledger.transform.rows import Row, copy_record
 
 
 @dataclass(frozen=True)
@@ -19,38 +19,79 @@ class TransformResult:
     lineage: dict[str, Any]
 
 
-def iter_transformed(records: Iterable[dict], plan: TransformPlan) -> Iterator[dict]:
-    """Stream row-local operations, validating input and output resource bounds."""
+def checked_rows(records: Iterable[dict], plan: TransformPlan) -> Iterator[Row]:
+    """Validate each input once and assign stable one-based provenance."""
     used = 0
-    operations = plan.operations
+    max_rows, max_bytes = plan.max_rows, plan.max_bytes
     for index, raw in enumerate(records, 1):
-        if index > plan.max_rows:
-            raise ValidationError(f"Input exceeds max_rows={plan.max_rows}")
+        if index > max_rows:
+            raise ValidationError(f"Input exceeds max_rows={max_rows}")
         record = copy_record(raw)
         used += len(canonical_json(record).encode("utf-8"))
-        if used > plan.max_bytes:
-            raise ValidationError(f"Input exceeds max_bytes={plan.max_bytes}")
+        if used > max_bytes:
+            raise ValidationError(f"Input exceeds max_bytes={max_bytes}")
+        yield Row(record, (index,))
+
+
+def check_output(rows: Iterable[Row], plan: TransformPlan) -> list[Row]:
+    """Bound every materialized intermediate, not only the final projection."""
+    output = []
+    used = 0
+    max_rows, max_bytes = plan.max_rows, plan.max_bytes
+    for row in rows:
+        used += len(canonical_json(row.data).encode("utf-8"))
+        if used > max_bytes:
+            raise ValidationError(f"Output exceeds max_bytes={max_bytes}")
+        output.append(row)
+        if len(output) > max_rows:
+            raise ValidationError(f"Output exceeds max_rows={max_rows}")
+    return output
+
+
+def row_step(rows: Iterable[Row], operation: dict[str, Any]) -> Iterator[Row]:
+    """Wrap row-local failures with stable source location."""
+    for row in rows:
         try:
-            for operation in operations:
-                record = apply(record, operation)
-                if record is None:
-                    break
+            data = apply(row.data, operation)
         except ValidationError as exc:
-            raise ValidationError(f"Row {index}: {exc}") from exc
-        if record is None:
-            continue
-        if len(canonical_json(record).encode("utf-8")) > plan.max_bytes:
-            raise ValidationError(f"Output row {index} exceeds max_bytes")
-        yield copy_record(record)
+            source = row.sources[0] if row.sources else "aggregate"
+            raise ValidationError(f"Row {source}: {exc}") from exc
+        if data is not None:
+            yield row.with_data(data)
+
+
+def iter_transformed(records: Iterable[dict], plan: TransformPlan) -> Iterator[dict]:
+    """Stream row-local plans; global operations require transform_records."""
+    operations = plan.operations
+    if any(operation["op"] in GLOBAL_NAMES for operation in operations):
+        raise ValidationError("Global operations require transform_records")
+    used = 0
+    max_bytes = plan.max_bytes
+    for row in checked_rows(records, plan):
+        current = row
+        for operation in operations:
+            result = list(row_step([current], operation))
+            if not result:
+                current = None
+                break
+            current = result[0]
+            if len(canonical_json(current.data).encode("utf-8")) > max_bytes:
+                raise ValidationError("Output row exceeds max_bytes")
+        if current is not None:
+            record = copy_record(current.data)
+            used += len(canonical_json(record).encode("utf-8"))
+            if used > max_bytes:
+                raise ValidationError(f"Output exceeds max_bytes={max_bytes}")
+            yield record
 
 
 def transform_records(records: Iterable[dict], plan: TransformPlan) -> TransformResult:
-    """Materialize a successful result; errors never return a partial result."""
-    output = []
-    used = 0
-    for record in iter_transformed(records, plan):
-        used += len(canonical_json(record).encode("utf-8"))
-        if used > plan.max_bytes:
-            raise ValidationError(f"Output exceeds max_bytes={plan.max_bytes}")
-        output.append(record)
-    return TransformResult(output, {"plan_digest": plan.fingerprint, "output_count": len(output)})
+    """Apply a full plan under bounded memory and publish no partial result."""
+    rows = list(checked_rows(records, plan))
+    for operation in plan.operations:
+        transformed = apply_batch(rows, operation) if operation["op"] in GLOBAL_NAMES else row_step(rows, operation)
+        rows = check_output(transformed, plan)
+    output = [copy_record(row.data) for row in rows]
+    lineage = {"plan_digest": plan.fingerprint, "output_count": len(output),
+               "rows": [{"output_row": index, "source_rows": list(row.sources)} for index, row in enumerate(rows, 1)]}
+    return TransformResult(output, lineage)

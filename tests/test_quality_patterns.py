@@ -133,3 +133,11 @@ class PatternTests(unittest.TestCase):
                     re.fullmatch(source, value) is not None,
                     (source, value),
                 )
+
+
+class UnicodeExpansionRegressionTests(unittest.TestCase):
+    def test_case_expansion_cannot_satisfy_one_character_range(self):
+        pattern = Pattern("[A-Z]{2}", ignore_case=True)
+        self.assertTrue(pattern.fullmatch("aZ"))
+        self.assertFalse(pattern.fullmatch("ßﬀ"))
+        self.assertFalse(pattern.fullmatch("İA"))

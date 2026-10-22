@@ -6,7 +6,7 @@ import sys
 
 from batchledger import __version__
 from batchledger.codec import canonical_json
-from batchledger.commands import intake, storage
+from batchledger.commands import intake, quality, storage
 from batchledger.errors import BatchLedgerError
 
 EXIT_CODES = {
@@ -30,6 +30,7 @@ def parser() -> argparse.ArgumentParser:
     subparsers = result.add_subparsers(dest="command", required=True)
     storage.register(subparsers)
     intake.register(subparsers)
+    quality.register(subparsers)
     return result
 
 
@@ -39,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         value = args.handler(args)
         print(canonical_json(value))
+        if getattr(args, "quality_gate", False) and not value["passed"]:
+            return 8
         return 0
     except BatchLedgerError as exc:
         print(canonical_json({"error": exc.code, "message": str(exc)}), file=sys.stderr)

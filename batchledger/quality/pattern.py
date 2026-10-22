@@ -21,7 +21,9 @@ class Atom:
             return char != "\n"
         variants = {char}
         if self.ignore_case:
-            variants |= {char.lower(), char.upper()}
+            variants |= {
+                value for value in (char.lower(), char.upper()) if len(value) == 1
+            }
         hit = any(item in self.literals for item in variants)
         hit = hit or any(
             lo <= item <= hi for item in variants for lo, hi in self.ranges

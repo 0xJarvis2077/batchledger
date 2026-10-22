@@ -17,16 +17,23 @@ class QualitySpecTests(unittest.TestCase):
     def test_order_of_object_keys_does_not_affect_identity(self):
         first = {"rules": [{"id": "r", "kind": "required", "field": "name"}]}
         second = {"rules": [{"field": "name", "kind": "required", "id": "r"}]}
-        self.assertEqual(QualitySpec.from_dict(first).fingerprint,
-                         QualitySpec.from_dict(second).fingerprint)
+        self.assertEqual(
+            QualitySpec.from_dict(first).fingerprint,
+            QualitySpec.from_dict(second).fingerprint,
+        )
 
     def test_defaults_and_explicit_defaults_share_identity(self):
-        self.assertEqual(QualitySpec.from_dict({}).fingerprint,
-                         QualitySpec.from_dict({"version": 1}).fingerprint)
+        self.assertEqual(
+            QualitySpec.from_dict({}).fingerprint,
+            QualitySpec.from_dict({"version": 1}).fingerprint,
+        )
 
     def test_rule_options_are_not_mutable_from_caller(self):
-        value = {"rules": [{"id": "e", "kind": "enum", "field": "kind",
-                            "values": ["a", "b"]}]}
+        value = {
+            "rules": [
+                {"id": "e", "kind": "enum", "field": "kind", "values": ["a", "b"]}
+            ]
+        }
         spec = QualitySpec.from_dict(value)
         value["rules"][0]["values"].append("c")
         options = spec.rules[0].options()
@@ -49,7 +56,10 @@ class QualitySpecTests(unittest.TestCase):
 
     def test_rules_require_bounded_array(self):
         for rules in (None, {}, "rules", [None] * 1001):
-            with self.subTest(rules_type=type(rules)), self.assertRaises(ValidationError):
+            with (
+                self.subTest(rules_type=type(rules)),
+                self.assertRaises(ValidationError),
+            ):
                 QualitySpec.from_dict({"rules": rules})
 
     def test_duplicate_and_reserved_ids_rejected(self):
@@ -67,21 +77,31 @@ class QualitySpecTests(unittest.TestCase):
                         QualitySpec.from_dict({name: value})
 
     def test_zero_optional_limits_and_null_gates_are_supported(self):
-        spec = QualitySpec.from_dict({"max_issues": 0, "max_field_stats": 0,
-                                      "max_errors": None, "max_rows": None})
+        spec = QualitySpec.from_dict(
+            {
+                "max_issues": 0,
+                "max_field_stats": 0,
+                "max_errors": None,
+                "max_rows": None,
+            }
+        )
         self.assertEqual(spec.max_issues, 0)
         self.assertIsNone(spec.max_rows)
 
     def test_inconsistent_row_bounds_rejected(self):
-        for value in ({"min_rows": 3, "max_rows": 2},
-                      {"min_rows": 3, "max_records": 2}):
+        for value in (
+            {"min_rows": 3, "max_rows": 2},
+            {"min_rows": 3, "max_records": 2},
+        ):
             with self.assertRaises(ValidationError):
                 QualitySpec.from_dict(value)
 
     def test_allowed_fields_preserve_literal_names(self):
         spec = QualitySpec.from_dict({"allowed_fields": ["a.b", "display name"]})
         self.assertEqual(spec.allowed_fields, ("a.b", "display name"))
-        self.assertEqual(QualitySpec.from_dict({"allowed_fields": []}).allowed_fields, ())
+        self.assertEqual(
+            QualitySpec.from_dict({"allowed_fields": []}).allowed_fields, ()
+        )
 
     def test_allowed_field_duplicates_and_invalid_names_rejected(self):
         for value in (["a", "a"], [""], ["\n"], [3], "a"):

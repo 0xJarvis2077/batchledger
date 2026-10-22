@@ -24,8 +24,12 @@ class QualityStream(Iterator[RowDecision]):
     iterator for its lifetime, but never modifies input records.
     """
 
-    def __init__(self, records: Iterable[dict[str, Any]], spec: QualitySpec,
-                 temporary_directory: Path | None = None):
+    def __init__(
+        self,
+        records: Iterable[dict[str, Any]],
+        spec: QualitySpec,
+        temporary_directory: Path | None = None,
+    ):
         if not isinstance(spec, QualitySpec):
             raise ValidationError("spec must be a QualitySpec")
         self.spec = QualitySpec.from_dict(spec.to_dict())
@@ -38,7 +42,9 @@ class QualityStream(Iterator[RowDecision]):
         self._statistics = FieldStatistics(self.spec.max_field_stats)
         self._report = ReportBuilder(self.spec)
         self._checks = [self._compile(rule) for rule in self.spec.rules]
-        self._allowed = None if self.spec.allowed_fields is None else set(self.spec.allowed_fields)
+        self._allowed = (
+            None if self.spec.allowed_fields is None else set(self.spec.allowed_fields)
+        )
 
     @staticmethod
     def _compile(rule):
@@ -61,7 +67,9 @@ class QualityStream(Iterator[RowDecision]):
                 value = next(self._source)
             except StopIteration:
                 self._release()
-                self._report.finish(self._digest.hexdigest(), self._statistics.to_dict())
+                self._report.finish(
+                    self._digest.hexdigest(), self._statistics.to_dict()
+                )
                 self._status = "complete"
                 raise
             if self._rows >= self.spec.max_records:
@@ -72,8 +80,14 @@ class QualityStream(Iterator[RowDecision]):
             self._statistics.observe(record)
             issues: list[Issue] = []
             if self._allowed is not None and set(record) - self._allowed:
-                issues.append(Issue(self._rows, "$allowed_fields", "unknown_fields",
-                                    "Record contains fields outside allowed_fields"))
+                issues.append(
+                    Issue(
+                        self._rows,
+                        "$allowed_fields",
+                        "unknown_fields",
+                        "Record contains fields outside allowed_fields",
+                    )
+                )
             for check in self._checks:
                 if isinstance(check, UniqueCheck):
                     if not self._index_open:
@@ -112,7 +126,9 @@ class QualityStream(Iterator[RowDecision]):
     def report(self) -> dict[str, Any]:
         """A complete, detached report; partial results cannot claim success."""
         if self._status != "complete":
-            raise ValidationError("Quality report is unavailable until the stream completes")
+            raise ValidationError(
+                "Quality report is unavailable until the stream completes"
+            )
         return self._report.to_dict()
 
     @property
@@ -126,7 +142,11 @@ class QualityStream(Iterator[RowDecision]):
         self.close()
 
 
-def validate_iter(records: Iterable[dict[str, Any]], spec: QualitySpec,
-                  *, temporary_directory: Path | None = None) -> QualityStream:
+def validate_iter(
+    records: Iterable[dict[str, Any]],
+    spec: QualitySpec,
+    *,
+    temporary_directory: Path | None = None,
+) -> QualityStream:
     """Create a one-pass session; callers can stream decisions to their own sink."""
     return QualityStream(records, spec, temporary_directory)

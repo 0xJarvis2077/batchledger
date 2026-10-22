@@ -23,8 +23,9 @@ class Atom:
         if self.ignore_case:
             variants |= {char.lower(), char.upper()}
         hit = any(item in self.literals for item in variants)
-        hit = hit or any(lo <= item <= hi for item in variants
-                         for lo, hi in self.ranges)
+        hit = hit or any(
+            lo <= item <= hi for item in variants for lo, hi in self.ranges
+        )
         for name in self.classes:
             if name == "d":
                 hit = hit or char.isdecimal()
@@ -147,8 +148,13 @@ class Pattern:
                 literals.add(char)
         if pos == len(source) or not (literals or ranges or classes):
             raise ValidationError("Unclosed or empty character class")
-        return Atom(frozenset(literals), tuple(ranges), tuple(classes), negate,
-                    ignore_case=self.ignore_case), pos + 1
+        return Atom(
+            frozenset(literals),
+            tuple(ranges),
+            tuple(classes),
+            negate,
+            ignore_case=self.ignore_case,
+        ), pos + 1
 
     def _repeat(self, source: str, pos: int) -> tuple[int, int | None, int]:
         if pos == len(source):
@@ -165,8 +171,10 @@ class Pattern:
         end = source.find("}", pos + 1)
         if end == -1:
             raise ValidationError("Unclosed repetition")
-        bounds = source[pos + 1:end].split(",")
-        if len(bounds) not in (1, 2) or any(not x.isascii() or not x.isdigit() for x in bounds):
+        bounds = source[pos + 1 : end].split(",")
+        if len(bounds) not in (1, 2) or any(
+            not x.isascii() or not x.isdigit() for x in bounds
+        ):
             raise ValidationError("Repetition needs {n} or {n,m}")
         minimum = int(bounds[0])
         maximum = int(bounds[-1])

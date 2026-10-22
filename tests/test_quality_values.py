@@ -7,9 +7,17 @@ from batchledger.quality.values import equal_values, json_type, matches_type
 
 class ValuePolicyTests(unittest.TestCase):
     def test_types(self):
-        examples = [(None, "null"), (True, "boolean"), (1, "integer"),
-                    (1.0, "number"), ("1", "string"), ([], "array"),
-                    ({}, "object"), (float("nan"), "invalid"), ((), "invalid")]
+        examples = [
+            (None, "null"),
+            (True, "boolean"),
+            (1, "integer"),
+            (1.0, "number"),
+            ("1", "string"),
+            ([], "array"),
+            ({}, "object"),
+            (float("nan"), "invalid"),
+            ((), "invalid"),
+        ]
         for value, expected in examples:
             self.assertEqual(json_type(value), expected)
 

@@ -32,5 +32,7 @@ class DatasetGateTests(unittest.TestCase):
 
     def test_count_and_error_budget_report_independently(self):
         spec = QualitySpec.from_dict({"min_rows": 3})
-        self.assertEqual([issue.code for issue in dataset_issues(1, 1, spec)],
-                         ["min_rows", "error_budget"])
+        self.assertEqual(
+            [issue.code for issue in dataset_issues(1, 1, spec)],
+            ["min_rows", "error_budget"],
+        )

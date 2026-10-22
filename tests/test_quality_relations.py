@@ -7,8 +7,17 @@ from batchledger.quality.rule_spec import parse_rule
 
 
 def compare(left, right, operator="eq", **options):
-    rule = parse_rule({"id": "rel", "kind": "compare", "field": "a", "other": "b",
-                       "operator": operator, **options}, 0)
+    rule = parse_rule(
+        {
+            "id": "rel",
+            "kind": "compare",
+            "field": "a",
+            "other": "b",
+            "operator": operator,
+            **options,
+        },
+        0,
+    )
     return CompareCheck(rule).check({"a": left, "b": right}, 1)
 
 
@@ -43,14 +52,31 @@ class ComparisonTests(unittest.TestCase):
 
     def test_default_null_policy_skips_incomplete_relations(self):
         self.assertIsNone(compare(None, 1, "lt"))
-        rule = parse_rule({"id": "r", "kind": "compare", "field": "a",
-                           "other": "b", "operator": "eq"}, 0)
+        rule = parse_rule(
+            {
+                "id": "r",
+                "kind": "compare",
+                "field": "a",
+                "other": "b",
+                "operator": "eq",
+            },
+            0,
+        )
         self.assertIsNone(CompareCheck(rule).check({}, 1))
 
     def test_explicit_missing_policy_and_severity(self):
-        rule = parse_rule({"id": "r", "kind": "compare", "field": "a", "other": "b",
-                           "operator": "eq", "ignore_null": False,
-                           "severity": "warning"}, 0)
+        rule = parse_rule(
+            {
+                "id": "r",
+                "kind": "compare",
+                "field": "a",
+                "other": "b",
+                "operator": "eq",
+                "ignore_null": False,
+                "severity": "warning",
+            },
+            0,
+        )
         issue = CompareCheck(rule).check({"a": 1}, 8)
         self.assertEqual(issue.code, "compare_missing")
         self.assertEqual(issue.row, 8)

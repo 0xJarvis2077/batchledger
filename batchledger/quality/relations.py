@@ -32,7 +32,9 @@ class CompareCheck:
             numeric = matches_type(left, "number") and matches_type(right, "number")
             strings = isinstance(left, str) and isinstance(right, str)
             if not numeric and not strings:
-                return self.issue(row, "compare_type", "Ordering needs two numbers or two strings")
+                return self.issue(
+                    row, "compare_type", "Ordering needs two numbers or two strings"
+                )
             if operator == "lt":
                 result = left < right
             elif operator == "le":
@@ -46,4 +48,6 @@ class CompareCheck:
         return self.issue(row, "compare", f"Fields violate {operator} comparison")
 
     def issue(self, row: int, code: str, message: str) -> Issue:
-        return Issue(row, self.rule.id, code, message, self.rule.severity, self.rule.field)
+        return Issue(
+            row, self.rule.id, code, message, self.rule.severity, self.rule.field
+        )

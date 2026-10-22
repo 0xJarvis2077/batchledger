@@ -54,7 +54,12 @@ class FieldStatisticsTests(unittest.TestCase):
         self.assertNotIn("private-value-123", str(stats.to_dict()))
 
     def test_empty_input_has_empty_summary(self):
-        self.assertEqual(FieldStatistics(10).to_dict(), {
-            "fields": {}, "tracked_fields": 0,
-            "untracked_field_observations": 0, "truncated": False,
-        })
+        self.assertEqual(
+            FieldStatistics(10).to_dict(),
+            {
+                "fields": {},
+                "tracked_fields": 0,
+                "untracked_field_observations": 0,
+                "truncated": False,
+            },
+        )

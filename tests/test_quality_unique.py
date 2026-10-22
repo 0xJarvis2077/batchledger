@@ -10,8 +10,9 @@ from batchledger.quality.uniqueness import UniqueCheck, UniqueIndex
 
 
 def unique(**options):
-    return UniqueCheck(parse_rule({"id": "u", "kind": "unique", "fields": ["a"],
-                                  **options}, 0))
+    return UniqueCheck(
+        parse_rule({"id": "u", "kind": "unique", "fields": ["a"], **options}, 0)
+    )
 
 
 class UniqueIndexTests(unittest.TestCase):

@@ -1,6 +1,7 @@
 """Record boundary validation and defensive JSON snapshots."""
 
 import math
+from collections.abc import Iterable
 from typing import Any
 
 from batchledger.codec import canonical_json, parse_json
@@ -38,7 +39,7 @@ def snapshot_record(value: Any, maximum_bytes: int) -> tuple[dict[str, Any], byt
             if isinstance(item, dict):
                 if any(not isinstance(key, str) for key in item):
                     raise ValidationError("Quality record object keys must be strings")
-                children = item.values()
+                children: Iterable[Any] = item.values()
             else:
                 children = item
             for child in children:
@@ -51,7 +52,9 @@ def snapshot_record(value: Any, maximum_bytes: int) -> tuple[dict[str, Any], byt
     try:
         payload = encoded.encode("utf-8")
     except UnicodeEncodeError as exc:
-        raise ValidationError("Quality input contains an invalid Unicode surrogate") from exc
+        raise ValidationError(
+            "Quality input contains an invalid Unicode surrogate"
+        ) from exc
     if len(payload) > maximum_bytes:
         raise ValidationError("Quality record exceeds its byte limit")
     return parse_json(encoded), payload

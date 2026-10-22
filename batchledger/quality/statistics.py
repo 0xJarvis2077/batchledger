@@ -23,8 +23,12 @@ class FieldStatistics:
                     self.untracked_observations += 1
                     continue
                 self.fields[name] = {
-                    "present": 0, "null": 0, "blank": 0, "types": Counter(),
-                    "min_length": None, "max_length": None,
+                    "present": 0,
+                    "null": 0,
+                    "blank": 0,
+                    "types": Counter(),
+                    "min_length": None,
+                    "max_length": None,
                 }
             stats = self.fields[name]
             value = record[name]
@@ -38,8 +42,12 @@ class FieldStatistics:
                 size = len(value)
                 current_min = stats["min_length"]
                 current_max = stats["max_length"]
-                stats["min_length"] = size if current_min is None else min(size, current_min)
-                stats["max_length"] = size if current_max is None else max(size, current_max)
+                stats["min_length"] = (
+                    size if current_min is None else min(size, current_min)
+                )
+                stats["max_length"] = (
+                    size if current_max is None else max(size, current_max)
+                )
 
     def to_dict(self) -> dict[str, Any]:
         fields: dict[str, Any] = {}

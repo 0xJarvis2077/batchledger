@@ -5,10 +5,17 @@ from typing import Any
 from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
 from batchledger.quality.config import (
-    boolean, check_keys, integer, names, number, object_value, text,
+    boolean,
+    check_keys,
+    integer,
+    names,
+    number,
+    object_value,
+    text,
 )
 from batchledger.quality.types import Rule
 from batchledger.quality.pattern import Pattern
+from batchledger.quality.record import snapshot_record
 
 RULE_OPTIONS = {
     "required": {"allow_null", "allow_blank"},
@@ -74,6 +81,8 @@ def validate_options(kind: str, opts: dict[str, Any], label: str) -> None:
         values = opts.get("values")
         if not isinstance(values, list) or not values or len(values) > 1000:
             raise ValidationError(f"{label}: values must contain 1..1000 JSON values")
+        for value in values:
+            snapshot_record({"value": value}, 1_048_576)
         encoded = [canonical_json(value) for value in values]
         if len(encoded) != len(set(encoded)):
             raise ValidationError(f"{label}: duplicate enum values")

@@ -8,7 +8,9 @@ from batchledger.quality.stream import validate_iter
 from batchledger.quality.types import QualityResult
 
 
-def validate_records(records: Iterable[dict[str, Any]], spec: QualitySpec) -> QualityResult:
+def validate_records(
+    records: Iterable[dict[str, Any]], spec: QualitySpec
+) -> QualityResult:
     """Evaluate the complete batch and separate accepted and rejected snapshots.
 
     No result is returned if iteration, record validation or a hard resource cap

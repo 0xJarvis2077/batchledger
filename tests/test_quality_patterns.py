@@ -1,6 +1,8 @@
 """Safe pattern automata support useful validation without backtracking."""
 
 import unittest
+import itertools
+import re
 
 from batchledger.errors import ValidationError
 from batchledger.quality.pattern import Pattern
@@ -57,10 +59,33 @@ class PatternTests(unittest.TestCase):
         self.assertFalse(Pattern("[A-Z]+").fullmatch("abc"))
 
     def test_empty_and_malformed_patterns_rejected(self):
-        malformed = ["", "[", "[]", "[^]", "[z-a]", r"[a-\d]", "a{",
-                     "a{1,}", "a{2,1}", "a{65}", "a{1,2,3}", "a{q}",
-                     "a??", "a**", "a+?", "a{2}?", "\\", r"\1", r"\b",
-                     "(a)", "a|b", "a^b", "a$b", "]", "a" * 257]
+        malformed = [
+            "",
+            "[",
+            "[]",
+            "[^]",
+            "[z-a]",
+            r"[a-\d]",
+            "a{",
+            "a{1,}",
+            "a{2,1}",
+            "a{65}",
+            "a{1,2,3}",
+            "a{q}",
+            "a??",
+            "a**",
+            "a+?",
+            "a{2}?",
+            "\\",
+            r"\1",
+            r"\b",
+            "(a)",
+            "a|b",
+            "a^b",
+            "a$b",
+            "]",
+            "a" * 257,
+        ]
         for source in malformed:
             with self.subTest(source=source), self.assertRaises(ValidationError):
                 Pattern(source)
@@ -83,3 +108,28 @@ class PatternTests(unittest.TestCase):
         self.assertTrue(Pattern("a*b*").fullmatch("aaabbb"))
         self.assertFalse(Pattern("a*b*").fullmatch("ba"))
         self.assertFalse(Pattern("a+b+").fullmatch("abab"))
+
+    def test_supported_subset_agrees_with_reference_for_short_strings(self):
+        patterns = [
+            "a*b*",
+            "a?b+a",
+            "[ab]{0,3}a",
+            "[^a]*a?",
+            "a.*b",
+            "[a-c]+[0-2]?",
+            r"\d{1,2}a*",
+            "^a{0}b?$",
+        ]
+        values = [
+            "".join(chars)
+            for size in range(5)
+            for chars in itertools.product("ab12", repeat=size)
+        ]
+        for source in patterns:
+            compiled = Pattern(source)
+            for value in values:
+                self.assertEqual(
+                    compiled.fullmatch(value),
+                    re.fullmatch(source, value) is not None,
+                    (source, value),
+                )

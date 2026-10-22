@@ -61,9 +61,13 @@ class ReportBuilder:
             "spec_digest": self.spec.fingerprint,
             "content_digest": content_digest,
             "counts": {
-                "rows": self.rows, "accepted": self.accepted, "rejected": self.rejected,
-                "row_errors": self.row_errors, "warnings": self.warnings,
-                "dataset_errors": len(final_issues), "issues": self.issue_count,
+                "rows": self.rows,
+                "accepted": self.accepted,
+                "rejected": self.rejected,
+                "row_errors": self.row_errors,
+                "warnings": self.warnings,
+                "dataset_errors": len(final_issues),
+                "issues": self.issue_count,
                 "sampled_issues": len(self.samples),
                 "omitted_issues": self.issue_count - len(self.samples),
             },
@@ -77,5 +81,7 @@ class ReportBuilder:
     def to_dict(self) -> dict[str, Any]:
         """Return a detached report only after complete successful traversal."""
         if self._report is None:
-            raise ValidationError("Quality report is unavailable until the stream completes")
+            raise ValidationError(
+                "Quality report is unavailable until the stream completes"
+            )
         return parse_json(canonical_json(self._report))

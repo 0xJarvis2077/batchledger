@@ -19,10 +19,19 @@ class QualityStreamTests(unittest.TestCase):
             self.assertTrue(stream.report["passed"])
 
     def test_warning_does_not_quarantine_error_does(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "required", "kind": "required", "field": "id"},
-            {"id": "warn", "kind": "required", "field": "label", "severity": "warning"},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {"id": "required", "kind": "required", "field": "id"},
+                    {
+                        "id": "warn",
+                        "kind": "required",
+                        "field": "label",
+                        "severity": "warning",
+                    },
+                ]
+            }
+        )
         with validate_iter([{"id": 1}, {}], spec) as stream:
             decisions = list(stream)
             self.assertEqual([d.accepted for d in decisions], [True, False])
@@ -39,10 +48,14 @@ class QualityStreamTests(unittest.TestCase):
             self.assertEqual(stream.report["code_counts"]["unknown_fields"], 1)
 
     def test_unique_observes_invalid_first_rows(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "req", "kind": "required", "field": "name"},
-            {"id": "u", "kind": "unique", "fields": ["id"]},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {"id": "req", "kind": "required", "field": "name"},
+                    {"id": "u", "kind": "unique", "fields": ["id"]},
+                ]
+            }
+        )
         with validate_iter([{"id": 1}, {"id": 1, "name": "valid"}], spec) as stream:
             decisions = list(stream)
             self.assertFalse(decisions[0].accepted)
@@ -74,7 +87,9 @@ class QualityStreamTests(unittest.TestCase):
             yield {"id": 1}
             raise OSError("source failed")
 
-        spec = QualitySpec.from_dict({"rules": [{"id": "u", "kind": "unique", "fields": ["id"]}]})
+        spec = QualitySpec.from_dict(
+            {"rules": [{"id": "u", "kind": "unique", "fields": ["id"]}]}
+        )
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             with validate_iter(records(), spec, temporary_directory=root) as stream:
@@ -89,6 +104,7 @@ class QualityStreamTests(unittest.TestCase):
 
     def test_early_close_releases_upstream_generator(self):
         closed = []
+
         def records():
             try:
                 yield {}
@@ -117,7 +133,9 @@ class QualityStreamTests(unittest.TestCase):
     def test_no_unique_rules_does_not_create_temporary_database(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            with validate_iter([{}], QualitySpec.from_dict({}), temporary_directory=root) as stream:
+            with validate_iter(
+                [{}], QualitySpec.from_dict({}), temporary_directory=root
+            ) as stream:
                 next(stream)
                 self.assertEqual(list(root.iterdir()), [])
 

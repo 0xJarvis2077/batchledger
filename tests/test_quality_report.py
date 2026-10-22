@@ -9,14 +9,21 @@ from batchledger.quality import QualitySpec, summarize_report, validate_records
 class ReportTests(unittest.TestCase):
     def test_empty_report_has_defined_content_identity(self):
         result = validate_records([], QualitySpec.from_dict({}))
-        self.assertEqual(result.report["content_digest"], hashlib.sha256(b"").hexdigest())
+        self.assertEqual(
+            result.report["content_digest"], hashlib.sha256(b"").hexdigest()
+        )
         self.assertEqual(result.report["counts"]["rows"], 0)
         self.assertTrue(result.report["passed"])
 
     def test_issue_sampling_does_not_change_exact_totals(self):
-        spec = QualitySpec.from_dict({"max_issues": 2, "rules": [
-            {"id": "required", "kind": "required", "field": "id"},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "max_issues": 2,
+                "rules": [
+                    {"id": "required", "kind": "required", "field": "id"},
+                ],
+            }
+        )
         report = validate_records([{}, {}, {}, {}], spec).report
         self.assertEqual(report["counts"]["row_errors"], 4)
         self.assertEqual(report["counts"]["dataset_errors"], 1)
@@ -43,11 +50,17 @@ class ReportTests(unittest.TestCase):
         self.assertNotEqual(a["content_digest"], c["content_digest"])
 
     def test_same_input_and_configuration_produce_same_report(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "id", "kind": "unique", "fields": ["id"]},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {"id": "id", "kind": "unique", "fields": ["id"]},
+                ]
+            }
+        )
         rows = [{"id": 1}, {"id": 1}]
-        self.assertEqual(validate_records(rows, spec).report, validate_records(rows, spec).report)
+        self.assertEqual(
+            validate_records(rows, spec).report, validate_records(rows, spec).report
+        )
 
     def test_human_summary_exposes_truncation_and_failure(self):
         spec = QualitySpec.from_dict({"min_rows": 2, "max_field_stats": 0})
@@ -58,18 +71,32 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(summary.endswith("\n"))
 
     def test_error_budget_never_releases_invalid_rows(self):
-        spec = QualitySpec.from_dict({"max_errors": 1, "rules": [
-            {"id": "r", "kind": "required", "field": "id"},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "max_errors": 1,
+                "rules": [
+                    {"id": "r", "kind": "required", "field": "id"},
+                ],
+            }
+        )
         result = validate_records([{}, {"id": 1}], spec)
         self.assertTrue(result.report["passed"])
         self.assertEqual(result.accepted, [{"id": 1}])
         self.assertEqual(result.rejected, [{}])
 
     def test_warning_only_report_passes(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "w", "kind": "required", "field": "id", "severity": "warning"},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {
+                        "id": "w",
+                        "kind": "required",
+                        "field": "id",
+                        "severity": "warning",
+                    },
+                ]
+            }
+        )
         result = validate_records([{}], spec)
         self.assertTrue(result.report["passed"])
         self.assertEqual(result.report["counts"]["warnings"], 1)

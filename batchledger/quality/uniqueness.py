@@ -32,10 +32,13 @@ class UniqueIndex:
             raise RuntimeError("UniqueIndex context is already open")
         self.count = 0
         self._temporary = tempfile.TemporaryDirectory(
-            prefix="batchledger-quality-", dir=self.directory,
+            prefix="batchledger-quality-",
+            dir=self.directory,
         )
         try:
-            self._connection = sqlite3.connect(Path(self._temporary.name) / "keys.sqlite")
+            self._connection = sqlite3.connect(
+                Path(self._temporary.name) / "keys.sqlite"
+            )
             self._connection.execute("PRAGMA journal_mode=OFF")
             self._connection.execute("PRAGMA synchronous=OFF")
             self._connection.execute("PRAGMA cache_size=-1024")
@@ -53,7 +56,8 @@ class UniqueIndex:
         if self._connection is None:
             raise RuntimeError("UniqueIndex must be used in a context manager")
         previous = self._connection.execute(
-            "SELECT first_row FROM seen WHERE rule=? AND key=?", (rule_id, key),
+            "SELECT first_row FROM seen WHERE rule=? AND key=?",
+            (rule_id, key),
         ).fetchone()
         if previous is not None:
             return previous[0]
@@ -87,16 +91,28 @@ class UniqueCheck:
         self.options = rule.options()
         self.fields = tuple(self.options["fields"])
 
-    def check(self, record: dict[str, Any], row: int, index: UniqueIndex) -> Issue | None:
-        missing_or_null = any(name not in record or record[name] is None
-                              for name in self.fields)
+    def check(
+        self, record: dict[str, Any], row: int, index: UniqueIndex
+    ) -> Issue | None:
+        missing_or_null = any(
+            name not in record or record[name] is None for name in self.fields
+        )
         if missing_or_null and self.options.get("ignore_null", True):
             return None
         # Explicit presence markers distinguish absent fields from JSON null.
-        values = [[name, "value", record[name]] if name in record else [name, "missing"]
-                  for name in self.fields]
+        values = [
+            [name, "value", record[name]] if name in record else [name, "missing"]
+            for name in self.fields
+        ]
         previous = index.observe(self.rule.id, canonical_json(values), row)
         if previous is None:
             return None
-        return Issue(row, self.rule.id, "unique", "Composite key appeared earlier",
-                     self.rule.severity, None, previous)
+        return Issue(
+            row,
+            self.rule.id,
+            "unique",
+            "Composite key appeared earlier",
+            self.rule.severity,
+            None,
+            previous,
+        )

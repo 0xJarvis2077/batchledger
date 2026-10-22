@@ -12,10 +12,21 @@ def dataset_issues(total_rows: int, row_errors: int, spec: QualitySpec) -> list[
     """
     issues: list[Issue] = []
     if total_rows < spec.min_rows:
-        issues.append(Issue(None, "$row_count", "min_rows", "Dataset is below minimum row count"))
+        issues.append(
+            Issue(None, "$row_count", "min_rows", "Dataset is below minimum row count")
+        )
     if spec.max_rows is not None and total_rows > spec.max_rows:
-        issues.append(Issue(None, "$row_count", "max_rows", "Dataset exceeds maximum row count"))
+        issues.append(
+            Issue(None, "$row_count", "max_rows", "Dataset exceeds maximum row count")
+        )
     budget = 0 if spec.max_errors is None else spec.max_errors
     if row_errors > budget:
-        issues.append(Issue(None, "$error_budget", "error_budget", "Row errors exceed the permitted budget"))
+        issues.append(
+            Issue(
+                None,
+                "$error_budget",
+                "error_budget",
+                "Row errors exceed the permitted budget",
+            )
+        )
     return issues

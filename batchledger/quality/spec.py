@@ -30,9 +30,17 @@ class QualitySpec:
         """Reject unknown syntax and invalid limits before consuming records."""
         data = object_value(value, "quality spec")
         allowed = {
-            "version", "rules", "allowed_fields", "min_rows", "max_rows",
-            "max_errors", "max_records", "max_issues", "max_record_bytes",
-            "max_unique_values", "max_field_stats",
+            "version",
+            "rules",
+            "allowed_fields",
+            "min_rows",
+            "max_rows",
+            "max_errors",
+            "max_records",
+            "max_issues",
+            "max_record_bytes",
+            "max_unique_values",
+            "max_field_stats",
         }
         check_keys(data, allowed, "quality spec")
         if type(data.get("version", 1)) is not int or data.get("version", 1) != 1:
@@ -50,8 +58,12 @@ class QualitySpec:
             fields = names(data["allowed_fields"], "allowed_fields", allow_empty=True)
         limits: dict[str, Any] = {}
         for name, minimum in (
-            ("min_rows", 0), ("max_records", 1), ("max_issues", 0),
-            ("max_record_bytes", 1), ("max_unique_values", 1), ("max_field_stats", 0),
+            ("min_rows", 0),
+            ("max_records", 1),
+            ("max_issues", 0),
+            ("max_record_bytes", 1),
+            ("max_unique_values", 1),
+            ("max_field_stats", 0),
         ):
             if name in data:
                 limits[name] = integer(data[name], name, minimum=minimum)
@@ -79,9 +91,13 @@ class QualitySpec:
                 item["field"] = rule.field
             rules.append(item)
         result: dict[str, Any] = {
-            "version": 1, "rules": rules, "min_rows": self.min_rows,
-            "max_rows": self.max_rows, "max_errors": self.max_errors,
-            "max_records": self.max_records, "max_issues": self.max_issues,
+            "version": 1,
+            "rules": rules,
+            "min_rows": self.min_rows,
+            "max_rows": self.max_rows,
+            "max_errors": self.max_errors,
+            "max_records": self.max_records,
+            "max_issues": self.max_issues,
             "max_record_bytes": self.max_record_bytes,
             "max_unique_values": self.max_unique_values,
             "max_field_stats": self.max_field_stats,

@@ -13,8 +13,11 @@ def check(kind, record, **options):
 
 class FieldRuleTests(unittest.TestCase):
     def test_required_differentiates_missing_null_and_blank(self):
-        cases = [({}, "required"), ({"v": None}, "required_null"),
-                 ({"v": " \t"}, "required_blank")]
+        cases = [
+            ({}, "required"),
+            ({"v": None}, "required_null"),
+            ({"v": " \t"}, "required_blank"),
+        ]
         for record, code in cases:
             with self.subTest(record=record):
                 self.assertEqual(check("required", record).code, code)
@@ -29,14 +32,25 @@ class FieldRuleTests(unittest.TestCase):
         self.assertIsNotNone(check("required", {}, allow_null=True, allow_blank=True))
 
     def test_optional_fields_are_not_implicitly_required(self):
-        for kind, options in (("range", {"min": 0}), ("enum", {"values": [1]}),
-                              ("type", {"type": "string"}), ("length", {"min": 1}),
-                              ("regex", {"pattern": "a+"})):
+        for kind, options in (
+            ("range", {"min": 0}),
+            ("enum", {"values": [1]}),
+            ("type", {"type": "string"}),
+            ("length", {"min": 1}),
+            ("regex", {"pattern": "a+"}),
+        ):
             self.assertIsNone(check(kind, {}, **options))
 
     def test_types_are_strict_and_number_includes_integer(self):
-        valid = {"integer": 2, "number": 2.5, "boolean": True,
-                 "string": "2", "array": [], "object": {}, "null": None}
+        valid = {
+            "integer": 2,
+            "number": 2.5,
+            "boolean": True,
+            "string": "2",
+            "array": [],
+            "object": {},
+            "null": None,
+        }
         for kind, value in valid.items():
             self.assertIsNone(check("type", {"v": value}, type=kind))
         self.assertIsNone(check("type", {"v": 2}, type="number"))
@@ -73,8 +87,9 @@ class FieldRuleTests(unittest.TestCase):
         self.assertIsNone(check("enum", {"v": True}, values=[True]))
         self.assertIsNotNone(check("enum", {"v": 1}, values=[True]))
         self.assertIsNotNone(check("enum", {"v": 1.0}, values=[1]))
-        self.assertIsNone(check("enum", {"v": {"b": 2, "a": 1}},
-                                values=[{"a": 1, "b": 2}]))
+        self.assertIsNone(
+            check("enum", {"v": {"b": 2, "a": 1}}, values=[{"a": 1, "b": 2}])
+        )
 
     def test_pattern_fullmatch_and_wrong_type(self):
         self.assertIsNone(check("regex", {"v": "AB12"}, pattern="[A-Z]{2}\\d+"))

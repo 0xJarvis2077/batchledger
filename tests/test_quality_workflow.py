@@ -16,16 +16,34 @@ class QualityWorkflowTests(unittest.TestCase):
             {"id": "bad", "start": 0, "end": 1, "status": "ready"},
         ]
         original = copy.deepcopy(rows)
-        spec = QualitySpec.from_dict({
-            "allowed_fields": ["id", "start", "end", "status"],
-            "min_rows": 1,
-            "rules": [
-                {"id": "id-shape", "kind": "regex", "field": "id", "pattern": "[A-Z]\\d{2}"},
-                {"id": "unique-id", "kind": "unique", "fields": ["id"]},
-                {"id": "ordered", "kind": "compare", "field": "start", "other": "end", "operator": "le"},
-                {"id": "state", "kind": "enum", "field": "status", "values": ["ready", "held"]},
-            ],
-        })
+        spec = QualitySpec.from_dict(
+            {
+                "allowed_fields": ["id", "start", "end", "status"],
+                "min_rows": 1,
+                "rules": [
+                    {
+                        "id": "id-shape",
+                        "kind": "regex",
+                        "field": "id",
+                        "pattern": "[A-Z]\\d{2}",
+                    },
+                    {"id": "unique-id", "kind": "unique", "fields": ["id"]},
+                    {
+                        "id": "ordered",
+                        "kind": "compare",
+                        "field": "start",
+                        "other": "end",
+                        "operator": "le",
+                    },
+                    {
+                        "id": "state",
+                        "kind": "enum",
+                        "field": "status",
+                        "values": ["ready", "held"],
+                    },
+                ],
+            }
+        )
         result = validate_records(rows, spec)
         self.assertEqual(result.accepted, [rows[0]])
         self.assertEqual(result.rejected, rows[1:])
@@ -35,21 +53,35 @@ class QualityWorkflowTests(unittest.TestCase):
         self.assertFalse(result.report["passed"])
 
     def test_stream_and_materialized_results_agree(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "number", "kind": "type", "field": "v", "type": "integer"},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {"id": "number", "kind": "type", "field": "v", "type": "integer"},
+                ]
+            }
+        )
         rows = [{"v": 1}, {"v": "1"}, {"v": True}, {"v": 2}]
         result = validate_records(rows, spec)
         with validate_iter(iter(rows), spec) as stream:
             decisions = list(stream)
-            self.assertEqual(result.accepted, [d.record for d in decisions if d.accepted])
-            self.assertEqual(result.rejected, [d.record for d in decisions if not d.accepted])
+            self.assertEqual(
+                result.accepted, [d.record for d in decisions if d.accepted]
+            )
+            self.assertEqual(
+                result.rejected, [d.record for d in decisions if not d.accepted]
+            )
             self.assertEqual(result.report, stream.report)
 
     def test_large_stream_uses_disk_index_and_bounded_diagnostics(self):
-        spec = QualitySpec.from_dict({"max_records": 5001, "max_issues": 3, "rules": [
-            {"id": "u", "kind": "unique", "fields": ["id"]},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "max_records": 5001,
+                "max_issues": 3,
+                "rules": [
+                    {"id": "u", "kind": "unique", "fields": ["id"]},
+                ],
+            }
+        )
         with validate_iter(({"id": i % 100} for i in range(5000)), spec) as stream:
             accepted = sum(decision.accepted for decision in stream)
             self.assertEqual(accepted, 100)
@@ -57,9 +89,14 @@ class QualityWorkflowTests(unittest.TestCase):
             self.assertEqual(len(stream.report["issues"]), 3)
 
     def test_index_limit_aborts_whole_materialization(self):
-        spec = QualitySpec.from_dict({"max_unique_values": 1, "rules": [
-            {"id": "u", "kind": "unique", "fields": ["id"]},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "max_unique_values": 1,
+                "rules": [
+                    {"id": "u", "kind": "unique", "fields": ["id"]},
+                ],
+            }
+        )
         with self.assertRaisesRegex(ValidationError, "unique-value"):
             validate_records([{"id": 1}, {"id": 2}], spec)
 
@@ -72,16 +109,24 @@ class QualityWorkflowTests(unittest.TestCase):
             validate_records(broken(), QualitySpec.from_dict({}))
 
     def test_sequential_runs_have_no_shared_unique_state(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "u", "kind": "unique", "fields": ["id"]},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {"id": "u", "kind": "unique", "fields": ["id"]},
+                ]
+            }
+        )
         for _ in range(3):
             self.assertEqual(validate_records([{"id": 1}], spec).rejected, [])
 
     def test_literal_dotted_field_does_not_traverse_nested_objects(self):
-        spec = QualitySpec.from_dict({"rules": [
-            {"id": "literal", "kind": "required", "field": "a.b"},
-        ]})
+        spec = QualitySpec.from_dict(
+            {
+                "rules": [
+                    {"id": "literal", "kind": "required", "field": "a.b"},
+                ]
+            }
+        )
         result = validate_records([{"a.b": 1}, {"a": {"b": 1}}], spec)
         self.assertEqual(result.accepted, [{"a.b": 1}])
         self.assertEqual(result.rejected, [{"a": {"b": 1}}])

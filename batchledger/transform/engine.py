@@ -56,8 +56,13 @@ def row_step(
     used = 0
     for row in rows:
         try:
-            remaining = None if max_bytes is None else max_bytes - used
-            data = apply(row.data, operation, remaining)
+            operation_budget = max_bytes
+            # A text replacement is the final row value, so prior output consumes
+            # its budget. Expression strings are temporary (e.g. a filter can
+            # compare and discard them); their bound remains the full row budget.
+            if operation["op"] == "text" and operation_budget is not None:
+                operation_budget -= used
+            data = apply(row.data, operation, operation_budget)
         except ValidationError as exc:
             source = row.sources[0] if row.sources else "aggregate"
             raise ValidationError(f"Row {source}: {exc}") from exc

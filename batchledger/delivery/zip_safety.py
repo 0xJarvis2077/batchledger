@@ -27,7 +27,7 @@ def preflight_directory(source: IO[bytes]) -> None:
     marker = tail.rfind(b"PK\x05\x06")
     if marker < 0 or len(tail) - marker < 22:
         raise IntegrityError("ZIP end-of-directory record is missing")
-    fields = struct.unpack("<4s4H2LH", tail[marker:marker + 22])
+    fields = struct.unpack("<4s4H2LH", tail[marker : marker + 22])
     _, disk, directory_disk, disk_count, count, directory_size, offset, comment = fields
     if marker + 22 + comment != len(tail):
         raise IntegrityError("ZIP end-of-directory length is inconsistent")

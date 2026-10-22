@@ -62,8 +62,11 @@ class DirectoryBudgetTests(unittest.TestCase):
                 preflight_directory(io.BytesIO(payload))
 
     def test_multipart_and_zip64_end_records_are_rejected(self):
-        for location, value, code in ((4, 1, "<H"), (10, 65535, "<H"),
-                                      (12, 0xFFFFFFFF, "<I")):
+        for location, value, code in (
+            (4, 1, "<H"),
+            (10, 65535, "<H"),
+            (12, 0xFFFFFFFF, "<I"),
+        ):
             payload = bytearray(archive_bytes())
             marker = payload.rindex(b"PK\x05\x06")
             struct.pack_into(code, payload, marker + location, value)
@@ -87,6 +90,8 @@ class DirectoryBudgetTests(unittest.TestCase):
 
     def test_case_path_aliases_and_duplicate_names_fail_in_preflight(self):
         for name in ("Records.jsonl", "../records.jsonl", "records.jsonl", "extra"):
-            payload = archive_bytes(["manifest.json", "provenance.json", "records.jsonl", name])
+            payload = archive_bytes(
+                ["manifest.json", "provenance.json", "records.jsonl", name]
+            )
             with self.subTest(name=name), self.assertRaises(IntegrityError):
                 preflight_directory(io.BytesIO(payload))

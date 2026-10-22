@@ -28,7 +28,9 @@ def stable_snapshot(path: Path, maximum: int) -> Iterator[tuple[IO[bytes], dict]
             while chunk := source.read(min(1024 * 1024, maximum - size + 1)):
                 size += len(chunk)
                 if size > maximum:
-                    raise IntegrityError("Bundle exceeds archive byte limit while snapshotting")
+                    raise IntegrityError(
+                        "Bundle exceeds archive byte limit while snapshotting"
+                    )
                 snapshot.write(chunk)
                 hasher.update(chunk)
         snapshot.seek(0)

@@ -72,6 +72,8 @@ class StableSnapshotTests(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertEqual(result["dataset_id"], dataset.id)
         self.assertEqual(result["sha256"], hashlib.sha256(original).hexdigest())
-        self.assertNotEqual(result["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertNotEqual(
+            result["sha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+        )
         with self.assertRaises(IntegrityError):
             verify_bundle(path)

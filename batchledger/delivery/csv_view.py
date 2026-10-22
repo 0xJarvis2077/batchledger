@@ -36,6 +36,7 @@ def csv_lines(
     records: Iterable[dict], columns: list[str], formula_escape: bool = True
 ) -> Iterator[bytes]:
     """Yield UTF-8 CSV rows with fixed LF endings and header-first order."""
+    header = csv_headers(columns, formula_escape)
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
 
@@ -45,7 +46,7 @@ def csv_lines(
         writer.writerow(values)
         return buffer.getvalue().encode("utf-8")
 
-    yield encoded_row([csv_cell(column, formula_escape) for column in columns])
+    yield encoded_row(header)
     for record in records:
         unexpected = set(record) - set(columns)
         if unexpected:
@@ -53,3 +54,11 @@ def csv_lines(
         yield encoded_row(
             [csv_cell(record.get(column), formula_escape) for column in columns]
         )
+
+
+def csv_headers(columns: list[str], formula_escape: bool = True) -> list[str]:
+    """Reject ambiguous column names after applying the presentation policy."""
+    header = [csv_cell(column, formula_escape) for column in columns]
+    if len(header) != len(set(header)):
+        raise ValidationError("CSV header names collide after formula escaping")
+    return header

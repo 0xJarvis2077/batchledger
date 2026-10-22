@@ -66,6 +66,9 @@ are prefixed with an apostrophe by default; leading whitespace before formula
 prefixes is inspected too. Headers receive the same treatment. Numeric negative
 values remain numeric. The manifest records the exact columns and escape policy;
 JSONL always preserves the originals.
+If escaping would merge distinct field names into an identical CSV header, export
+and verification reject the ambiguous view. Rename those fields explicitly or use
+the authoritative JSONL representation; the default formula protection stays on.
 
 ## Independent verification and threat boundary
 

@@ -7,6 +7,7 @@ from batchledger.codec import canonical_json, parse_json
 from batchledger.errors import IntegrityError, ValidationError
 from batchledger.storage.datasets import dataset_identity
 from batchledger.storage.identifiers import content_id, integer, name, object_value
+from batchledger.delivery.csv_view import csv_headers
 from batchledger.delivery.options import BundleLimits
 
 REQUIRED_MEMBERS = frozenset({"manifest.json", "records.jsonl", "provenance.json"})
@@ -70,6 +71,11 @@ def validate_export(value: Any, limits: BundleLimits) -> dict:
         raise IntegrityError("CSV columns must contain nonempty string names")
     elif len(set(columns)) != len(columns):
         raise IntegrityError("CSV columns must not contain duplicates")
+    if data["csv"]:
+        try:
+            csv_headers(columns, data["formula_escape"])
+        except ValidationError as exc:
+            raise IntegrityError(str(exc)) from exc
     return data
 
 

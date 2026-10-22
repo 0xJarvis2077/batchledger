@@ -11,13 +11,17 @@ from batchledger.errors import ValidationError
 def canonical_json(value: Any) -> str:
     """Encode without whitespace, non-finite numbers, or unordered object keys."""
     try:
-        return json.dumps(
+        encoded = json.dumps(
             value,
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
             allow_nan=False,
         )
+        encoded.encode("utf-8")
+        return encoded
+    except UnicodeError as exc:
+        raise ValidationError("Value contains invalid Unicode") from exc
     except (TypeError, ValueError, RecursionError) as exc:
         raise ValidationError(f"Value is not finite JSON: {exc}") from exc
 

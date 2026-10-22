@@ -107,3 +107,14 @@ class QualitySpecTests(unittest.TestCase):
         for value in (["a", "a"], [""], ["\n"], [3], "a"):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 QualitySpec.from_dict({"allowed_fields": value})
+
+
+class UnicodeConfigurationTests(unittest.TestCase):
+    def test_surrogate_configuration_is_rejected_before_evaluation(self):
+        for value in (
+            {"allowed_fields": ["\ud800"]},
+            {"rules": [{"kind": "required", "id": "\ud800", "field": "id"}]},
+            {"rules": [{"kind": "regex", "field": "code", "pattern": "\ud800"}]},
+        ):
+            with self.subTest(value=repr(value)), self.assertRaises(ValidationError):
+                QualitySpec.from_dict(value)

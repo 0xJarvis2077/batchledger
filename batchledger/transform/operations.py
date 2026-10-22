@@ -50,7 +50,9 @@ def validate(operation: dict[str, Any]) -> None:
         raise ValidationError(f"Unknown operation: {name}")
 
 
-def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any] | None:
+def apply(
+    record: dict[str, Any], operation: dict[str, Any], max_bytes: int | None = None
+) -> dict[str, Any] | None:
     """Return transformed record or None when a filter discards it."""
     name = operation["op"]
     if name in projection.NAMES:
@@ -58,18 +60,20 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any] |
     if name == "cast":
         return conversion.apply(record, operation)
     if name == "text":
-        return textops.apply(record, operation)
+        return textops.apply(record, operation, max_bytes)
     if name == "filter":
         return (
             record
-            if expressions.boolean(expressions.evaluate(operation["where"], record))
+            if expressions.boolean(
+                expressions.evaluate(operation["where"], record, max_bytes)
+            )
             else None
         )
     if name == "derive":
         target = operation["field"]
         if target in record and not operation.get("overwrite", False):
             raise ValidationError(f"derive would overwrite field: {target}")
-        value = expressions.evaluate(operation["expression"], record)
+        value = expressions.evaluate(operation["expression"], record, max_bytes)
         return dict(record, **{target: value})
     raise ValidationError(f"Unknown operation: {name}")
 

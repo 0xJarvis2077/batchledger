@@ -30,6 +30,12 @@ are not truncated into integers, and whitespace must be removed explicitly.
 Null is preserved by default; bad values become null only with `on_error: null`.
 Both operations may write a named target; replacing another existing field needs
 `overwrite: true`. A missing source always fails, even under a null-on-error policy.
+Parsed JSON is checked at the cast boundary for valid Unicode and record nesting;
+these failures therefore obey `on_error: null`, even when a later operation drops
+the converted field. Literal replacement counts actual non-overlapping matches and
+canonical JSON/UTF-8 growth before allocating the expanded string. It reserves the
+rest of the record, the target key and earlier output rows against the same budget.
+Expression concatenation likewise checks its expanded byte count before joining.
 
 ## Expressions and filtering
 
@@ -72,6 +78,10 @@ bytes, broken receipt chains, invalid source locations and mismatched plans. A
 self-consistent receipt is not a signature and does not prove who produced it.
 `replay_result(input_records, plan, expected_result)` executes the plan again and
 requires exactly equal records and lineage, including filtered-out input identity.
+The final stage byte count must also match the actual output receipt. Persistent
+replay verifies the input, output, plan and lineage dataset identities and record
+hashes before replay, cross-checks their declared parent/plan references, and reads
+exactly one ordered summary followed by the declared stages and output mappings.
 
 ## Resource and compatibility decisions
 

@@ -7,7 +7,7 @@ from typing import Any
 
 from batchledger.codec import parse_json
 from batchledger.errors import ValidationError
-from batchledger.transform.rows import read_field
+from batchledger.transform.rows import json_value, read_field
 from batchledger.transform.validation import choice, field, keys
 
 
@@ -98,7 +98,11 @@ def convert(value: Any, target: str) -> Any:
     if target == "json":
         if not isinstance(value, str):
             raise ValidationError("json conversion requires a JSON string")
-        return parse_json(value)
+        parsed = parse_json(value)
+        # The parsed value occupies a field one level below the record root.
+        # Validate here so on_error:null applies to Unicode and nesting failures.
+        json_value(parsed, depth=1)
+        return parsed
     raise ValidationError(f"Unsupported conversion target: {target}")
 
 

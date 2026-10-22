@@ -7,7 +7,7 @@ from typing import Iterator
 
 from batchledger.errors import ConflictError, IntegrityError
 from batchledger.storage.config import WorkspaceConfig
-from batchledger.storage.schema import migrate
+from batchledger.storage.schema import migrate, validate_structure
 
 
 class Database:
@@ -31,6 +31,15 @@ class Database:
             self.connection.execute("PRAGMA journal_mode = WAL")
             self.connection.execute("PRAGMA synchronous = FULL")
             migrate(self.connection)
+            validate_structure(self.connection)
+        except sqlite3.DatabaseError as exc:
+            self.close()
+            code = getattr(exc, "sqlite_errorcode", 0) & 255
+            if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise ConflictError("catalog is busy; retry later") from exc
+            raise IntegrityError(
+                "catalog cannot be opened as a valid SQLite database"
+            ) from exc
         except BaseException:
             self.close()
             raise

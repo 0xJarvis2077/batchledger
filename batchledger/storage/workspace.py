@@ -45,11 +45,12 @@ class Workspace:
                 "unmanaged catalog exists without workspace configuration"
             )
         write_text(config_path, selected.to_json())
-        result = cls(root)
-        with result.database():
+        with Database(root / "catalog.sqlite3", selected):
             pass
-        return result
+        return cls(root)
 
     def database(self) -> Database:
         """Open a separate connection; callers own its context lifecycle."""
+        if not self.database_path.is_file():
+            raise NotFoundError("workspace catalog is missing; restore a backup")
         return Database(self.database_path, self.config)

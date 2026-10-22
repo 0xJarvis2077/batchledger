@@ -11,6 +11,7 @@ from batchledger.errors import ConflictError, IntegrityError, NotFoundError
 from batchledger.storage.atomic import write_text
 from batchledger.storage.config import WorkspaceConfig
 from batchledger.storage.database import Database
+from batchledger.storage.schema import validate_structure
 from batchledger.storage.workspace import Workspace
 
 
@@ -27,10 +28,15 @@ def check_snapshot(path: Path) -> dict:
     path = Path(path)
     if not path.is_file() or path.is_symlink():
         raise NotFoundError("snapshot must be an existing regular file")
+    wal = path.with_name(path.name + "-wal")
+    if wal.exists() and wal.stat().st_size:
+        raise IntegrityError("snapshot has live WAL pages; create a backup first")
     uri = path.resolve().as_uri() + "?mode=ro"
     try:
         connection = sqlite3.connect(uri, uri=True)
         try:
+            if connection.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                raise IntegrityError("snapshot must use standalone DELETE journal mode")
             if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise IntegrityError("snapshot database is damaged")
             version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -46,6 +52,7 @@ def check_snapshot(path: Path) -> dict:
             }
             if not {"datasets", "records", "aliases", "audit"}.issubset(tables):
                 raise IntegrityError("snapshot is missing catalog tables")
+            validate_structure(connection)
             count = connection.execute("SELECT COUNT(*) FROM datasets").fetchone()[0]
             return {
                 "schema_version": version,

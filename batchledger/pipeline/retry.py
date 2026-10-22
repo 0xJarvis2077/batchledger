@@ -24,5 +24,8 @@ class RetryPolicy:
         return min(self.max_delay, self.base_delay * (2 ** (failed_attempt - 1)))
 
     def to_dict(self) -> dict:
-        return {"max_attempts": self.max_attempts, "base_delay": self.base_delay,
-                "max_delay": self.max_delay}
+        return {
+            "max_attempts": self.max_attempts,
+            "base_delay": self.base_delay,
+            "max_delay": self.max_delay,
+        }

@@ -9,13 +9,21 @@ from batchledger.errors import ValidationError
 
 
 def identifier(value: Any, label: str) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", value):
-        raise ValidationError(f"{label} must be a portable identifier of 1..64 characters")
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[A-Za-z][A-Za-z0-9_.-]{0,63}", value
+    ):
+        raise ValidationError(
+            f"{label} must be a portable identifier of 1..64 characters"
+        )
     return value
 
 
 def timestamp(value: Any) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+    try:
+        valid = type(value) in (int, float) and math.isfinite(value) and value >= 0
+    except OverflowError:
+        valid = False
+    if not valid:
         raise ValidationError("timestamp must be a finite nonnegative number")
     return float(value)
 
@@ -41,6 +49,8 @@ def json_object(value: Any, label: str, max_bytes: int = 262_144) -> str:
             pending.extend((child, depth + 1) for child in item.values())
         elif isinstance(item, list):
             pending.extend((child, depth + 1) for child in item)
+        elif item is not None and type(item) not in (str, bool, int, float):
+            raise ValidationError(f"{label} contains a non-JSON value")
     try:
         encoded = canonical_json(value)
         if len(encoded.encode("utf-8")) > max_bytes:
@@ -51,7 +61,9 @@ def json_object(value: Any, label: str, max_bytes: int = 262_144) -> str:
     return encoded
 
 
-def closed_shape(value: dict, allowed: set[str], required: set[str], label: str) -> None:
+def closed_shape(
+    value: dict, allowed: set[str], required: set[str], label: str
+) -> None:
     if set(value) - allowed:
         raise ValidationError(f"{label} contains unknown fields")
     if required - set(value):

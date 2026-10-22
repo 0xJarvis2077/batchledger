@@ -20,8 +20,12 @@ class Step:
         return parse_json(self.config_json)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "kind": self.kind,
-                "depends_on": list(self.depends_on), "config": self.config}
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "depends_on": list(self.depends_on),
+            "config": self.config,
+        }
 
 
 @dataclass(frozen=True)
@@ -45,7 +49,9 @@ class PipelinePlan:
         for raw in raw_steps:
             if not isinstance(raw, dict):
                 raise ValidationError("each step must be an object")
-            closed_shape(raw, {"id", "kind", "depends_on", "config"}, {"id", "kind"}, "step")
+            closed_shape(
+                raw, {"id", "kind", "depends_on", "config"}, {"id", "kind"}, "step"
+            )
             step_id = identifier(raw["id"], "step id")
             kind = identifier(raw["kind"], "step kind")
             if step_id in seen:
@@ -58,7 +64,9 @@ class PipelinePlan:
                 identifier(dependency, "dependency id")
             if len(set(dependencies)) != len(dependencies):
                 raise ValidationError("step dependencies must be unique")
-            encoded = json_object(raw.get("config", {}), "step config", max_bytes=65_536)
+            encoded = json_object(
+                raw.get("config", {}), "step config", max_bytes=65_536
+            )
             steps.append(Step(step_id, kind, tuple(dependencies), encoded))
         for step in steps:
             if set(step.depends_on) - seen:
@@ -74,7 +82,10 @@ class PipelinePlan:
         return digest(self.to_dict())
 
     def to_dict(self) -> dict:
-        return {"version": self.version, "steps": [step.to_dict() for step in self.steps]}
+        return {
+            "version": self.version,
+            "steps": [step.to_dict() for step in self.steps],
+        }
 
     def ordered_steps(self) -> tuple[Step, ...]:
         """Use deterministic topological order, preserving declaration order for ties."""
@@ -82,7 +93,9 @@ class PipelinePlan:
         remaining = list(self.steps)
         ordered = []
         while remaining:
-            ready = next((step for step in remaining if set(step.depends_on) <= complete), None)
+            ready = next(
+                (step for step in remaining if set(step.depends_on) <= complete), None
+            )
             if ready is None:
                 raise ValidationError("plan contains a dependency cycle")
             ordered.append(ready)

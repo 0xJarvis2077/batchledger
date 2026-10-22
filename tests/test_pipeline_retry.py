@@ -19,8 +19,12 @@ class RetryTests(unittest.TestCase):
         self.plan = {"version": 1, "steps": [{"id": "work", "kind": "x"}]}
 
     def test_exponential_schedule_and_attempt_exhaustion(self):
-        job = self.queue.enqueue(self.plan, "one", now=0,
-                                 retry_policy=RetryPolicy(max_attempts=3, base_delay=2, max_delay=3))
+        job = self.queue.enqueue(
+            self.plan,
+            "one",
+            now=0,
+            retry_policy=RetryPolicy(max_attempts=3, base_delay=2, max_delay=3),
+        )
         first = self.queue.claim("w", now=0)
         pending = self.queue.fail(first, "first", now=1)
         self.assertEqual(pending.available_at, 3)
@@ -49,16 +53,22 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(self.queue.checkpoints(job.id), {"work": {"id": "snapshot"}})
         self.assertEqual(self.queue.get(job.id).available_at, 6)
         renewed = self.queue.claim("new", now=6)
-        self.assertEqual(self.queue.complete(renewed, {"id": "snapshot"}, now=7).state, "succeeded")
+        self.assertEqual(
+            self.queue.complete(renewed, {"id": "snapshot"}, now=7).state, "succeeded"
+        )
 
     def test_expiry_can_exhaust_attempt_budget(self):
-        job = self.queue.enqueue(self.plan, "one", now=0, retry_policy=RetryPolicy(max_attempts=1))
+        job = self.queue.enqueue(
+            self.plan, "one", now=0, retry_policy=RetryPolicy(max_attempts=1)
+        )
         self.queue.claim("w", now=0, lease_seconds=1)
         self.queue.recover(now=1)
         self.assertEqual(self.queue.get(job.id).state, "dead")
 
     def test_manual_retry_resets_budget_and_fences_old_worker(self):
-        job = self.queue.enqueue(self.plan, "one", now=0, retry_policy=RetryPolicy(max_attempts=1))
+        job = self.queue.enqueue(
+            self.plan, "one", now=0, retry_policy=RetryPolicy(max_attempts=1)
+        )
         stale = self.queue.claim("w", now=0)
         self.queue.checkpoint(stale, "work", {"done": True}, now=1)
         self.queue.fail(stale, "failed after checkpoint", now=2)
@@ -68,7 +78,9 @@ class RetryTests(unittest.TestCase):
         current = self.queue.claim("new", now=3)
         with self.assertRaises(LeaseError):
             self.queue.complete(stale, {}, now=4)
-        self.assertEqual(self.queue.complete(current, {"done": True}, now=4).state, "succeeded")
+        self.assertEqual(
+            self.queue.complete(current, {"done": True}, now=4).state, "succeeded"
+        )
 
     def test_success_cannot_be_cancelled_or_retried(self):
         job = self.queue.enqueue(self.plan, "one", now=0)

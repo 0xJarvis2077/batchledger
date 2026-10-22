@@ -9,14 +9,21 @@ from batchledger.pipeline.models import Job, Lease
 from batchledger.pipeline.plan import PipelinePlan
 from batchledger.pipeline.retry import RetryPolicy
 from batchledger.pipeline.state import job_from_row, record_event, require_job
-from batchledger.pipeline.validation import identifier, json_object, positive_integer, timestamp
+from batchledger.pipeline.validation import (
+    identifier,
+    json_object,
+    positive_integer,
+    timestamp,
+)
 from batchledger.storage.database import Database
 
 
 def lease_duration(value: float) -> float:
     result = timestamp(value)
     if not 0 < result <= 3600:
-        raise ValidationError("lease_seconds must be greater than zero and at most 3600")
+        raise ValidationError(
+            "lease_seconds must be greater than zero and at most 3600"
+        )
     return result
 
 
@@ -27,22 +34,38 @@ def fenced_row(connection: sqlite3.Connection, lease: Lease, now: float) -> sqli
         row = require_job(connection, lease.job_id)
     except NotFoundError as exc:
         raise LeaseError("lease no longer identifies a live job") from exc
-    if (row["state"] != "running" or row["lease_token"] != lease.token
-            or row["generation"] != lease.generation or row["worker"] != lease.worker
-            or row["attempts"] != lease.attempt or row["lease_until"] <= now
-            or row["updated_at"] > now):
+    if (
+        row["state"] != "running"
+        or row["lease_token"] != lease.token
+        or row["generation"] != lease.generation
+        or row["worker"] != lease.worker
+        or row["attempts"] != lease.attempt
+        or row["lease_until"] <= now
+        or row["updated_at"] > now
+    ):
         raise LeaseError("lease is expired, revoked, superseded, or uses a stale clock")
     return row
 
 
 def lease_from_row(row: sqlite3.Row) -> Lease:
-    return Lease(row["id"], row["worker"], row["lease_token"], row["generation"],
-                 row["lease_until"], row["attempts"],
-                 PipelinePlan.from_dict(parse_json(row["plan_json"])))
+    return Lease(
+        row["id"],
+        row["worker"],
+        row["lease_token"],
+        row["generation"],
+        row["lease_until"],
+        row["attempts"],
+        PipelinePlan.from_dict(parse_json(row["plan_json"])),
+    )
 
 
-def transition_failed(connection: sqlite3.Connection, row: sqlite3.Row,
-                      error: str, now: float, retryable: bool) -> None:
+def transition_failed(
+    connection: sqlite3.Connection,
+    row: sqlite3.Row,
+    error: str,
+    now: float,
+    retryable: bool,
+) -> None:
     policy = RetryPolicy(**parse_json(row["policy_json"]))
     retry = retryable and row["attempts"] < policy.max_attempts
     state = "pending" if retry else "dead"
@@ -52,8 +75,13 @@ def transition_failed(connection: sqlite3.Connection, row: sqlite3.Row,
         worker=NULL,lease_token=NULL,lease_until=NULL,result_json=NULL WHERE id=?""",
         (state, available, now, error, row["id"]),
     )
-    record_event(connection, row["id"], "retry_scheduled" if retry else "dead", now,
-                 {"attempt": row["attempts"], "available_at": available, "error": error})
+    record_event(
+        connection,
+        row["id"],
+        "retry_scheduled" if retry else "dead",
+        now,
+        {"attempt": row["attempts"], "available_at": available, "error": error},
+    )
 
 
 class LeaseStore:
@@ -68,8 +96,13 @@ class LeaseStore:
             (now, limit),
         ).fetchall()
         for row in rows:
-            record_event(connection, row["id"], "lease_expired", now,
-                         {"generation": row["generation"]})
+            record_event(
+                connection,
+                row["id"],
+                "lease_expired",
+                now,
+                {"generation": row["generation"]},
+            )
             transition_failed(connection, row, "worker lease expired", now, True)
         return len(rows)
 
@@ -95,9 +128,17 @@ class LeaseStore:
                 (worker, uuid.uuid4().hex, now + seconds, now, row["id"]),
             )
             claimed = require_job(connection, row["id"])
-            record_event(connection, row["id"], "claimed", now,
-                         {"worker": worker, "generation": claimed["generation"],
-                          "attempt": claimed["attempts"]})
+            record_event(
+                connection,
+                row["id"],
+                "claimed",
+                now,
+                {
+                    "worker": worker,
+                    "generation": claimed["generation"],
+                    "attempt": claimed["attempts"],
+                },
+            )
             return lease_from_row(claimed)
 
     def heartbeat(self, lease: Lease, now: float, seconds: float) -> Lease:
@@ -105,10 +146,17 @@ class LeaseStore:
         with self.database.transaction() as connection:
             row = fenced_row(connection, lease, now)
             expires = max(row["lease_until"], now + seconds)
-            connection.execute("UPDATE pipeline_jobs SET lease_until=?,updated_at=? WHERE id=?",
-                               (expires, now, lease.job_id))
-            record_event(connection, lease.job_id, "heartbeat", now,
-                         {"generation": lease.generation, "expires_at": expires})
+            connection.execute(
+                "UPDATE pipeline_jobs SET lease_until=?,updated_at=? WHERE id=?",
+                (expires, now, lease.job_id),
+            )
+            record_event(
+                connection,
+                lease.job_id,
+                "heartbeat",
+                now,
+                {"generation": lease.generation, "expires_at": expires},
+            )
             return lease_from_row(require_job(connection, lease.job_id))
 
     def checkpoint(self, lease: Lease, step_id: str, result: dict, now: float) -> Job:
@@ -125,17 +173,29 @@ class LeaseStore:
                 if existing["result_json"] != encoded:
                     raise ConflictError("completed step result is immutable")
                 return job_from_row(row)
-            done = {item["step_id"] for item in connection.execute(
-                "SELECT step_id FROM pipeline_checkpoints WHERE job_id=?", (lease.job_id,))}
+            done = {
+                item["step_id"]
+                for item in connection.execute(
+                    "SELECT step_id FROM pipeline_checkpoints WHERE job_id=?",
+                    (lease.job_id,),
+                )
+            }
             if not set(step.depends_on) <= done:
                 raise ConflictError("step dependencies have not been checkpointed")
             connection.execute(
                 "INSERT INTO pipeline_checkpoints(job_id,step_id,result_json,generation,completed_at) VALUES (?,?,?,?,?)",
                 (lease.job_id, step_id, encoded, lease.generation, now),
             )
-            connection.execute("UPDATE pipeline_jobs SET updated_at=? WHERE id=?", (now, lease.job_id))
-            record_event(connection, lease.job_id, "checkpointed", now,
-                         {"step_id": step_id, "generation": lease.generation})
+            connection.execute(
+                "UPDATE pipeline_jobs SET updated_at=? WHERE id=?", (now, lease.job_id)
+            )
+            record_event(
+                connection,
+                lease.job_id,
+                "checkpointed",
+                now,
+                {"step_id": step_id, "generation": lease.generation},
+            )
             return job_from_row(require_job(connection, lease.job_id))
 
     def complete(self, lease: Lease, result: dict, now: float) -> Job:
@@ -143,17 +203,29 @@ class LeaseStore:
         with self.database.transaction() as connection:
             row = fenced_row(connection, lease, now)
             plan = PipelinePlan.from_dict(parse_json(row["plan_json"]))
-            done = {item["step_id"] for item in connection.execute(
-                "SELECT step_id FROM pipeline_checkpoints WHERE job_id=?", (lease.job_id,))}
+            done = {
+                item["step_id"]
+                for item in connection.execute(
+                    "SELECT step_id FROM pipeline_checkpoints WHERE job_id=?",
+                    (lease.job_id,),
+                )
+            }
             if done != {step.id for step in plan.steps}:
-                raise ConflictError("all planned steps must be checkpointed before completion")
+                raise ConflictError(
+                    "all planned steps must be checkpointed before completion"
+                )
             connection.execute(
                 """UPDATE pipeline_jobs SET state='succeeded',result_json=?,updated_at=?,
                 worker=NULL,lease_token=NULL,lease_until=NULL,last_error=NULL WHERE id=?""",
                 (encoded, now, lease.job_id),
             )
-            record_event(connection, lease.job_id, "succeeded", now,
-                         {"generation": lease.generation})
+            record_event(
+                connection,
+                lease.job_id,
+                "succeeded",
+                now,
+                {"generation": lease.generation},
+            )
             return job_from_row(require_job(connection, lease.job_id))
 
     def fail(self, lease: Lease, error: str, now: float, retryable: bool) -> Job:

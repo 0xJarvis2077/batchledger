@@ -25,23 +25,32 @@ class JobQueue:
         install(database)
         self._leases = LeaseStore(database)
 
-    def claim(self, worker: str, *, now: float | None = None,
-              lease_seconds: float = 60) -> Lease | None:
+    def claim(
+        self, worker: str, *, now: float | None = None, lease_seconds: float = 60
+    ) -> Lease | None:
         return self._leases.claim(worker, self.time(now), lease_seconds)
 
-    def heartbeat(self, lease: Lease, *, now: float | None = None,
-                  lease_seconds: float = 60) -> Lease:
+    def heartbeat(
+        self, lease: Lease, *, now: float | None = None, lease_seconds: float = 60
+    ) -> Lease:
         return self._leases.heartbeat(lease, self.time(now), lease_seconds)
 
-    def checkpoint(self, lease: Lease, step_id: str, result: dict, *,
-                   now: float | None = None) -> Job:
+    def checkpoint(
+        self, lease: Lease, step_id: str, result: dict, *, now: float | None = None
+    ) -> Job:
         return self._leases.checkpoint(lease, step_id, result, self.time(now))
 
     def complete(self, lease: Lease, result: dict, *, now: float | None = None) -> Job:
         return self._leases.complete(lease, result, self.time(now))
 
-    def fail(self, lease: Lease, error: str, *, now: float | None = None,
-             retryable: bool = True) -> Job:
+    def fail(
+        self,
+        lease: Lease,
+        error: str,
+        *,
+        now: float | None = None,
+        retryable: bool = True,
+    ) -> Job:
         return self._leases.fail(lease, error, self.time(now), retryable)
 
     def recover(self, *, now: float | None = None, limit: int = 100) -> int:
@@ -50,29 +59,59 @@ class JobQueue:
     def time(self, now: float | None) -> float:
         return timestamp(self.clock() if now is None else now)
 
-    def enqueue(self, plan: PipelinePlan | dict, idempotency_key: str, *,
-                now: float | None = None, retry_policy: RetryPolicy | None = None) -> Job:
+    def enqueue(
+        self,
+        plan: PipelinePlan | dict,
+        idempotency_key: str,
+        *,
+        now: float | None = None,
+        retry_policy: RetryPolicy | None = None,
+    ) -> Job:
         now = self.time(now)
-        if (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 128
-                or any(ord(character) < 32 for character in idempotency_key)):
-            raise ValidationError("idempotency_key must be a nonempty bounded printable string")
-        plan = PipelinePlan.from_dict(plan.to_dict() if isinstance(plan, PipelinePlan) else plan)
+        if (
+            not isinstance(idempotency_key, str)
+            or not 1 <= len(idempotency_key) <= 128
+            or any(ord(character) < 32 for character in idempotency_key)
+        ):
+            raise ValidationError(
+                "idempotency_key must be a nonempty bounded printable string"
+            )
+        try:
+            idempotency_key.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValidationError("idempotency_key must contain valid Unicode") from exc
+        plan = PipelinePlan.from_dict(
+            plan.to_dict() if isinstance(plan, PipelinePlan) else plan
+        )
         policy = retry_policy or RetryPolicy()
         request_hash = digest({"plan": plan.to_dict(), "retry": policy.to_dict()})
         with self.database.transaction() as connection:
-            existing = connection.execute("SELECT * FROM pipeline_jobs WHERE idempotency_key=?",
-                                          (idempotency_key,)).fetchone()
+            existing = connection.execute(
+                "SELECT * FROM pipeline_jobs WHERE idempotency_key=?",
+                (idempotency_key,),
+            ).fetchone()
             if existing is not None:
                 if existing["request_hash"] != request_hash:
-                    raise ConflictError("idempotency key is already bound to another request")
+                    raise ConflictError(
+                        "idempotency key is already bound to another request"
+                    )
                 return job_from_row(existing)
             job_id = uuid.uuid4().hex
             connection.execute(
                 """INSERT INTO pipeline_jobs
                 (id,idempotency_key,request_hash,plan_json,policy_json,state,max_attempts,
                  available_at,created_at,updated_at) VALUES (?,?,?,?,?,'pending',?,?,?,?)""",
-                (job_id, idempotency_key, request_hash, canonical_json(plan.to_dict()),
-                 canonical_json(policy.to_dict()), policy.max_attempts, now, now, now),
+                (
+                    job_id,
+                    idempotency_key,
+                    request_hash,
+                    canonical_json(plan.to_dict()),
+                    canonical_json(policy.to_dict()),
+                    policy.max_attempts,
+                    now,
+                    now,
+                    now,
+                ),
             )
             record_event(connection, job_id, "enqueued", now)
             return job_from_row(require_job(connection, job_id))
@@ -90,7 +129,9 @@ class JobQueue:
         ).fetchall()
         return tuple(job_from_row(row) for row in rows)
 
-    def events(self, job_id: str, *, after: int = 0, limit: int = 100) -> tuple[Event, ...]:
+    def events(
+        self, job_id: str, *, after: int = 0, limit: int = 100
+    ) -> tuple[Event, ...]:
         self.get(job_id)
         positive_integer(limit, "limit", 1000)
         if type(after) is not int or after < 0:
@@ -99,8 +140,10 @@ class JobQueue:
             "SELECT * FROM pipeline_events WHERE job_id=? AND id>? ORDER BY id LIMIT ?",
             (job_id, after, limit),
         ).fetchall()
-        return tuple(Event(row["id"], job_id, row["kind"], row["at"], row["details_json"])
-                     for row in rows)
+        return tuple(
+            Event(row["id"], job_id, row["kind"], row["at"], row["details_json"])
+            for row in rows
+        )
 
     def checkpoints(self, job_id: str) -> dict[str, dict]:
         self.get(job_id)
@@ -135,7 +178,8 @@ class JobQueue:
                 raise ConflictError("only dead jobs can be manually retried")
             connection.execute(
                 """UPDATE pipeline_jobs SET state='pending',attempts=0,available_at=?,updated_at=?,
-                last_error=NULL,generation=generation+1 WHERE id=?""", (now, now, job_id),
+                last_error=NULL,generation=generation+1 WHERE id=?""",
+                (now, now, job_id),
             )
             record_event(connection, job_id, "retried", now)
             return job_from_row(require_job(connection, job_id))

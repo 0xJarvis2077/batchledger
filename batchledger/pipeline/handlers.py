@@ -17,7 +17,9 @@ class HandlerRegistry:
 
     def __init__(self, handlers: Mapping[str, Handler]):
         if not isinstance(handlers, Mapping) or not handlers:
-            raise ValidationError("handlers must be a nonempty mapping of explicit callables")
+            raise ValidationError(
+                "handlers must be a nonempty mapping of explicit callables"
+            )
         copied = {}
         for kind, handler in handlers.items():
             identifier(kind, "handler kind")
@@ -32,7 +34,9 @@ class HandlerRegistry:
 
     def validate(self, plan: PipelinePlan) -> None:
         if any(step.kind not in self._handlers for step in plan.steps):
-            raise ValidationError("plan uses a handler kind outside this worker's registry")
+            raise ValidationError(
+                "plan uses a handler kind outside this worker's registry"
+            )
 
     def invoke(self, step: Step, inputs: dict[str, dict]) -> dict:
         try:

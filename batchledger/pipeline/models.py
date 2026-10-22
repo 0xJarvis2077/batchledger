@@ -25,11 +25,19 @@ class Job:
         return None if self.result_json is None else parse_json(self.result_json)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "state": self.state, "plan": self.plan.to_dict(),
-                "attempts": self.attempts, "max_attempts": self.max_attempts,
-                "generation": self.generation, "available_at": self.available_at,
-                "created_at": self.created_at, "updated_at": self.updated_at,
-                "result": self.result, "last_error": self.last_error}
+        return {
+            "id": self.id,
+            "state": self.state,
+            "plan": self.plan.to_dict(),
+            "attempts": self.attempts,
+            "max_attempts": self.max_attempts,
+            "generation": self.generation,
+            "available_at": self.available_at,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "result": self.result,
+            "last_error": self.last_error,
+        }
 
 
 @dataclass(frozen=True)
@@ -56,5 +64,10 @@ class Event:
         return parse_json(self.details_json)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "job_id": self.job_id, "kind": self.kind,
-                "at": self.at, "details": self.details}
+        return {
+            "id": self.id,
+            "job_id": self.job_id,
+            "kind": self.kind,
+            "at": self.at,
+            "details": self.details,
+        }

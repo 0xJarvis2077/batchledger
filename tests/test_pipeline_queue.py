@@ -4,7 +4,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from batchledger.errors import ConflictError, IntegrityError, NotFoundError, ValidationError
+from batchledger.errors import (
+    ConflictError,
+    IntegrityError,
+    NotFoundError,
+    ValidationError,
+)
 from batchledger.pipeline import JobQueue, PipelinePlan, RetryPolicy
 from batchledger.storage.database import Database
 
@@ -17,7 +22,9 @@ class QueueTests(unittest.TestCase):
         self.database = Database(self.path)
         self.addCleanup(self.database.close)
         self.queue = JobQueue(self.database, clock=lambda: 10.0)
-        self.plan = PipelinePlan.from_dict({"version": 1, "steps": [{"id": "a", "kind": "noop"}]})
+        self.plan = PipelinePlan.from_dict(
+            {"version": 1, "steps": [{"id": "a", "kind": "noop"}]}
+        )
 
     def test_enqueue_returns_persistent_pending_job(self):
         job = self.queue.enqueue(self.plan, "request-1")
@@ -39,11 +46,15 @@ class QueueTests(unittest.TestCase):
         with self.assertRaises(ConflictError):
             self.queue.enqueue(changed, "request")
         with self.assertRaises(ConflictError):
-            self.queue.enqueue(self.plan, "request", retry_policy=RetryPolicy(max_attempts=2))
+            self.queue.enqueue(
+                self.plan, "request", retry_policy=RetryPolicy(max_attempts=2)
+            )
 
     def test_distinct_keys_allow_distinct_jobs_for_same_plan(self):
-        self.assertNotEqual(self.queue.enqueue(self.plan, "one").id,
-                            self.queue.enqueue(self.plan, "two").id)
+        self.assertNotEqual(
+            self.queue.enqueue(self.plan, "one").id,
+            self.queue.enqueue(self.plan, "two").id,
+        )
 
     def test_reopen_preserves_schema_jobs_and_events(self):
         job = self.queue.enqueue(self.plan, "request")
@@ -54,8 +65,12 @@ class QueueTests(unittest.TestCase):
             self.assertEqual(queue.events(job.id)[0].kind, "enqueued")
 
     def test_pipeline_has_independent_version_table(self):
-        self.assertEqual(self.database.connection.execute(
-            "SELECT version FROM pipeline_schema WHERE name='jobs'").fetchone()[0], 1)
+        self.assertEqual(
+            self.database.connection.execute(
+                "SELECT version FROM pipeline_schema WHERE name='jobs'"
+            ).fetchone()[0],
+            1,
+        )
         self.database.connection.execute("UPDATE pipeline_schema SET version=99")
         with self.assertRaises(IntegrityError):
             JobQueue(self.database)
@@ -64,7 +79,9 @@ class QueueTests(unittest.TestCase):
         first = self.queue.enqueue(self.plan, "one", now=1)
         second = self.queue.enqueue(self.plan, "two", now=2)
         self.queue.cancel(first.id, now=3)
-        self.assertEqual([job.id for job in self.queue.list(state="pending")], [second.id])
+        self.assertEqual(
+            [job.id for job in self.queue.list(state="pending")], [second.id]
+        )
         self.assertEqual(len(self.queue.list(limit=1)), 1)
         for options in ({"state": "unknown"}, {"limit": 0}, {"limit": True}):
             with self.assertRaises(ValidationError):
@@ -79,8 +96,13 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(remaining[0].to_dict()["details"], {})
 
     def test_missing_ids_are_never_empty_successes(self):
-        for action in (self.queue.get, self.queue.cancel, self.queue.retry,
-                       self.queue.checkpoints, self.queue.events):
+        for action in (
+            self.queue.get,
+            self.queue.cancel,
+            self.queue.retry,
+            self.queue.checkpoints,
+            self.queue.events,
+        ):
             with self.subTest(action=action.__name__), self.assertRaises(NotFoundError):
                 action("missing")
 

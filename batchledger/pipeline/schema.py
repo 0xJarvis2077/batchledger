@@ -49,12 +49,18 @@ STATEMENTS = (
 def install(database: Database) -> None:
     """Install queue version one atomically or reject an unknown future schema."""
     with database.transaction() as connection:
-        connection.execute("CREATE TABLE IF NOT EXISTS pipeline_schema (name TEXT PRIMARY KEY, version INTEGER NOT NULL)")
-        row = connection.execute("SELECT version FROM pipeline_schema WHERE name='jobs'").fetchone()
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS pipeline_schema (name TEXT PRIMARY KEY, version INTEGER NOT NULL)"
+        )
+        row = connection.execute(
+            "SELECT version FROM pipeline_schema WHERE name='jobs'"
+        ).fetchone()
         if row is not None:
             if row["version"] != 1:
                 raise IntegrityError("unsupported pipeline schema version")
             return
         for statement in STATEMENTS:
             connection.execute(statement)
-        connection.execute("INSERT INTO pipeline_schema(name, version) VALUES ('jobs', 1)")
+        connection.execute(
+            "INSERT INTO pipeline_schema(name, version) VALUES ('jobs', 1)"
+        )

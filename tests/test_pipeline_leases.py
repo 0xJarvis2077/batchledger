@@ -17,10 +17,18 @@ class LeaseTests(unittest.TestCase):
         self.database = Database(Path(self.folder.name) / "catalog.db")
         self.addCleanup(self.database.close)
         self.queue = JobQueue(self.database)
-        self.plan = PipelinePlan.from_dict({"version": 1, "steps": [
-            {"id": "read", "kind": "x"}, {"id": "save", "kind": "x", "depends_on": ["read"]}]})
-        self.job = self.queue.enqueue(self.plan, "one", now=0,
-                                      retry_policy=RetryPolicy(base_delay=0, max_delay=0))
+        self.plan = PipelinePlan.from_dict(
+            {
+                "version": 1,
+                "steps": [
+                    {"id": "read", "kind": "x"},
+                    {"id": "save", "kind": "x", "depends_on": ["read"]},
+                ],
+            }
+        )
+        self.job = self.queue.enqueue(
+            self.plan, "one", now=0, retry_policy=RetryPolicy(base_delay=0, max_delay=0)
+        )
 
     def claim(self):
         return self.queue.claim("worker", now=0, lease_seconds=10)
@@ -36,7 +44,9 @@ class LeaseTests(unittest.TestCase):
         lease = self.claim()
         extended = self.queue.heartbeat(lease, now=5, lease_seconds=20)
         self.assertEqual(extended.expires_at, 25)
-        self.assertEqual(self.queue.heartbeat(lease, now=6, lease_seconds=1).expires_at, 25)
+        self.assertEqual(
+            self.queue.heartbeat(lease, now=6, lease_seconds=1).expires_at, 25
+        )
         self.queue.checkpoint(lease, "read", {}, now=15)
 
     def test_exact_expiry_is_already_invalid(self):
@@ -53,9 +63,13 @@ class LeaseTests(unittest.TestCase):
 
     def test_token_generation_worker_and_attempt_are_all_fenced(self):
         lease = self.claim()
-        for forged in (replace(lease, token="wrong"), replace(lease, generation=0),
-                       replace(lease, worker="other"), replace(lease, attempt=99),
-                       replace(lease, job_id="missing")):
+        for forged in (
+            replace(lease, token="wrong"),
+            replace(lease, generation=0),
+            replace(lease, worker="other"),
+            replace(lease, attempt=99),
+            replace(lease, job_id="missing"),
+        ):
             with self.subTest(forged=forged), self.assertRaises(LeaseError):
                 self.queue.checkpoint(forged, "read", {}, now=1)
 
@@ -73,7 +87,9 @@ class LeaseTests(unittest.TestCase):
             with self.assertRaises(LeaseError):
                 action()
         self.queue.checkpoint(second, "read", {"current": True}, now=11)
-        self.assertEqual(self.queue.checkpoints(self.job.id), {"read": {"current": True}})
+        self.assertEqual(
+            self.queue.checkpoints(self.job.id), {"read": {"current": True}}
+        )
 
     def test_checkpoints_require_dependencies_and_known_steps(self):
         lease = self.claim()
@@ -88,7 +104,12 @@ class LeaseTests(unittest.TestCase):
         self.queue.checkpoint(lease, "read", {"value": 1}, now=2)
         with self.assertRaises(ConflictError):
             self.queue.checkpoint(lease, "read", {"value": 2}, now=2)
-        self.assertEqual([event.kind for event in self.queue.events(self.job.id)].count("checkpointed"), 1)
+        self.assertEqual(
+            [event.kind for event in self.queue.events(self.job.id)].count(
+                "checkpointed"
+            ),
+            1,
+        )
 
     def test_all_steps_required_before_final_publication(self):
         lease = self.claim()
@@ -101,8 +122,15 @@ class LeaseTests(unittest.TestCase):
         completed = self.queue.complete(lease, {"dataset": "x"}, now=3)
         self.assertEqual(completed.state, "succeeded")
         self.assertEqual(completed.result, {"dataset": "x"})
-        self.assertEqual(self.queue.enqueue(self.plan, "one", now=20,
-                                          retry_policy=RetryPolicy(base_delay=0, max_delay=0)), completed)
+        self.assertEqual(
+            self.queue.enqueue(
+                self.plan,
+                "one",
+                now=20,
+                retry_policy=RetryPolicy(base_delay=0, max_delay=0),
+            ),
+            completed,
+        )
 
     def test_cancellation_revokes_live_lease_immediately(self):
         lease = self.claim()

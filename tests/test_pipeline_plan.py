@@ -16,8 +16,12 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan.steps[0].depends_on, ())
 
     def test_dependency_order_does_not_require_declared_sort(self):
-        plan = self.plan([{"id": "end", "kind": "save", "depends_on": ["read"]},
-                          {"id": "read", "kind": "ingest"}])
+        plan = self.plan(
+            [
+                {"id": "end", "kind": "save", "depends_on": ["read"]},
+                {"id": "read", "kind": "ingest"},
+            ]
+        )
         self.assertEqual([step.id for step in plan.ordered_steps()], ["read", "end"])
 
     def test_independent_steps_preserve_declaration_order(self):
@@ -25,17 +29,24 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([step.id for step in plan.ordered_steps()], ["z", "a", "m"])
 
     def test_diamond_dependencies_are_supported(self):
-        plan = self.plan([
-            {"id": "a", "kind": "compute"},
-            {"id": "b", "kind": "compute", "depends_on": ["a"]},
-            {"id": "c", "kind": "compute", "depends_on": ["a"]},
-            {"id": "d", "kind": "compute", "depends_on": ["b", "c"]},
-        ])
+        plan = self.plan(
+            [
+                {"id": "a", "kind": "compute"},
+                {"id": "b", "kind": "compute", "depends_on": ["a"]},
+                {"id": "c", "kind": "compute", "depends_on": ["a"]},
+                {"id": "d", "kind": "compute", "depends_on": ["b", "c"]},
+            ]
+        )
         self.assertEqual([step.id for step in plan.ordered_steps()], list("abcd"))
 
     def test_unknown_fields_and_missing_fields_are_rejected(self):
-        for value in ({"steps": []}, {"version": 1}, {"version": 2, "steps": []},
-                      {"version": True, "steps": []}, {"version": 1, "steps": [], "x": 1}):
+        for value in (
+            {"steps": []},
+            {"version": 1},
+            {"version": 2, "steps": []},
+            {"version": True, "steps": []},
+            {"version": 1, "steps": [], "x": 1},
+        ):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 PipelinePlan.from_dict(value)
         with self.assertRaises(ValidationError):
@@ -46,18 +57,23 @@ class PlanTests(unittest.TestCase):
             [{"id": "a", "kind": "x"}, {"id": "a", "kind": "x"}],
             [{"id": "a", "kind": "x", "depends_on": ["missing"]}],
             [{"id": "a", "kind": "x", "depends_on": ["a"]}],
-            [{"id": "a", "kind": "x", "depends_on": ["b"]},
-             {"id": "b", "kind": "x", "depends_on": ["a"]}],
+            [
+                {"id": "a", "kind": "x", "depends_on": ["b"]},
+                {"id": "b", "kind": "x", "depends_on": ["a"]},
+            ],
         ]
         for steps in cases:
             with self.subTest(steps=steps), self.assertRaises(ValidationError):
                 self.plan(steps)
 
     def test_identifiers_and_dependency_shapes_are_validated(self):
-        for step in ({"id": "../x", "kind": "x"}, {"id": "a", "kind": ""},
-                     {"id": "a", "kind": "x", "depends_on": "b"},
-                     {"id": "a", "kind": "x", "depends_on": [1]},
-                     {"id": "a", "kind": "x", "depends_on": ["b", "b"]}):
+        for step in (
+            {"id": "../x", "kind": "x"},
+            {"id": "a", "kind": ""},
+            {"id": "a", "kind": "x", "depends_on": "b"},
+            {"id": "a", "kind": "x", "depends_on": [1]},
+            {"id": "a", "kind": "x", "depends_on": ["b", "b"]},
+        ):
             with self.subTest(step=step), self.assertRaises(ValidationError):
                 self.plan([step])
 

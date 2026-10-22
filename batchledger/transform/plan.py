@@ -5,7 +5,7 @@ from typing import Any
 
 from batchledger.codec import canonical_json, digest, parse_json
 from batchledger.errors import ValidationError
-from batchledger.transform import projection
+from batchledger.transform import conversion, projection, textops
 from batchledger.transform.validation import keys, object_value, positive_int
 
 
@@ -27,9 +27,17 @@ class TransformPlan:
             raise ValidationError("operations must be a list with at most 100 entries")
         for index, raw in enumerate(operations):
             operation = object_value(raw, f"operation {index + 1}")
-            if not isinstance(operation.get("op"), str) or operation["op"] not in projection.NAMES:
+            name = operation.get("op")
+            if not isinstance(name, str):
                 raise ValidationError(f"Unknown operation at position {index + 1}")
-            projection.validate(operation)
+            if name in projection.NAMES:
+                projection.validate(operation)
+            elif name == "cast":
+                conversion.validate(operation)
+            elif name == "text":
+                textops.validate(operation)
+            else:
+                raise ValidationError(f"Unknown operation at position {index + 1}")
         normalized = {
             "version": 1,
             "operations": operations,

@@ -20,3 +20,13 @@ input size and output size are bounded. No original object is returned by refere
 
 Development evidence: the first increment verifies strict plans, projections,
 deep-copy isolation and byte/row budgets with standard-library unittest tests.
+
+## Explicit normalization
+
+`text` supports strip/lower/upper/casefold and literal replace. It does not run
+regular expressions. `cast` supports integer, number, boolean, string, date,
+timezone-aware datetime and parsed JSON. Booleans never count as numbers, floats
+are not truncated into integers, and whitespace must be removed explicitly.
+Null is preserved by default; bad values become null only with `on_error: null`.
+Both operations may write a named target; replacing another existing field needs
+`overwrite: true`. A missing source always fails, even under a null-on-error policy.

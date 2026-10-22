@@ -1,0 +1,139 @@
+{
+  "code_files": 192,
+  "commit_count": 75,
+  "commit_count_ref": "m6-delivery",
+  "counting_rule": "Tracked .py files; changed lines = additions + deletions; tests included and reported separately",
+  "head": "16cc341076924723853cf95333a227d12b25972f",
+  "historical_tests": "passed at all seven boundaries",
+  "offline_builds": "passed at all seven boundaries",
+  "runtime_files": 99,
+  "stages": [
+    {
+      "code_files": 34,
+      "end_commit": "d6c84fe6fc9cc00ce416a26d882ab51397329bd1",
+      "end_probe": {
+        "available": true,
+        "exit_status": 0,
+        "scenario": "store"
+      },
+      "end_tag": "m1-catalog",
+      "lines_added": 2065,
+      "lines_removed": 13,
+      "runtime_files": 20,
+      "stage": 1,
+      "start_commit": "4f8d40d8cea48788325c19c81c7278f2a95f4d18",
+      "start_probe": {
+        "available": false,
+        "exit_status": 2
+      },
+      "start_tag": "baseline",
+      "test_files": 14
+    },
+    {
+      "code_files": 31,
+      "end_commit": "35facbc46fb56414838fc32755c764a9af979244",
+      "end_probe": {
+        "available": true,
+        "exit_status": 0,
+        "scenario": "ingest"
+      },
+      "end_tag": "m2-intake",
+      "lines_added": 2669,
+      "lines_removed": 1,
+      "runtime_files": 16,
+      "stage": 2,
+      "start_commit": "d6c84fe6fc9cc00ce416a26d882ab51397329bd1",
+      "start_probe": {
+        "available": false,
+        "exit_status": 2
+      },
+      "start_tag": "m1-catalog",
+      "test_files": 15
+    },
+    {
+      "code_files": 41,
+      "end_commit": "45c7b3bc2faabed2f7f0cb32c3e0a91aa08def03",
+      "end_probe": {
+        "available": true,
+        "exit_status": 0,
+        "scenario": "quality"
+      },
+      "end_tag": "m3-quality",
+      "lines_added": 3032,
+      "lines_removed": 8,
+      "runtime_files": 25,
+      "stage": 3,
+      "start_commit": "35facbc46fb56414838fc32755c764a9af979244",
+      "start_probe": {
+        "available": false,
+        "exit_status": 2
+      },
+      "start_tag": "m2-intake",
+      "test_files": 16
+    },
+    {
+      "code_files": 37,
+      "end_commit": "cda2ed58db2893ba1143380297bd890c1f18076c",
+      "end_probe": {
+        "available": true,
+        "exit_status": 0,
+        "scenario": "transform"
+      },
+      "end_tag": "m4-transform",
+      "lines_added": 3276,
+      "lines_removed": 4,
+      "runtime_files": 21,
+      "stage": 4,
+      "start_commit": "45c7b3bc2faabed2f7f0cb32c3e0a91aa08def03",
+      "start_probe": {
+        "available": false,
+        "exit_status": 2
+      },
+      "start_tag": "m3-quality",
+      "test_files": 16
+    },
+    {
+      "code_files": 27,
+      "end_commit": "ea24d4e08b2247881dfdfea12bd091de363565ff",
+      "end_probe": {
+        "available": true,
+        "exit_status": 0,
+        "scenario": "pipeline-submit"
+      },
+      "end_tag": "m5-pipeline",
+      "lines_added": 2703,
+      "lines_removed": 1,
+      "runtime_files": 14,
+      "stage": 5,
+      "start_commit": "cda2ed58db2893ba1143380297bd890c1f18076c",
+      "start_probe": {
+        "available": false,
+        "exit_status": 2
+      },
+      "start_tag": "m4-transform",
+      "test_files": 13
+    },
+    {
+      "code_files": 35,
+      "end_commit": "16cc341076924723853cf95333a227d12b25972f",
+      "end_probe": {
+        "available": true,
+        "exit_status": 0,
+        "scenario": "export"
+      },
+      "end_tag": "m6-delivery",
+      "lines_added": 3559,
+      "lines_removed": 4,
+      "runtime_files": 14,
+      "stage": 6,
+      "start_commit": "ea24d4e08b2247881dfdfea12bd091de363565ff",
+      "start_probe": {
+        "available": false,
+        "exit_status": 2
+      },
+      "start_tag": "m5-pipeline",
+      "test_files": 19
+    }
+  ],
+  "test_files": 90
+}

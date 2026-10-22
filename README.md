@@ -1,27 +1,69 @@
 # BatchLedger
 
-An offline-first batch data workbench for reproducible CSV/JSONL intake,
-declarative quality gates, deterministic transformations, and verifiable delivery.
-Python 3.11+ with SQLite support is the only runtime prerequisite. No network,
-database server, credentials, or package downloads are needed to run or build.
+把本地批次文件变成可追溯、可复算、可独立校验的数据交付物。BatchLedger 提供
+CSV / JSONL / JSON / ZIP 导入、不可变数据目录、质量隔离、声明式转换、可恢复任务
+和确定性交付包，适合单机离线处理需要保留处理证据的小型至中型批次。
 
-## Baseline commands
+运行和构建只需要 **Python 3.11+（含 SQLite）**。运行时仅使用标准库，不需要
+安装依赖、数据库服务、网络或凭证。请先进入仓库根目录执行下列命令。
+
+## 五分钟体验
 
 ```sh
 python3 -m batchledger --version
-python3 -m unittest discover -s tests -v
-python3 tools/build.py
-python3 dist/batchledger.pyz --version
+python3 -m tools.demo --output .demo-output
+python3 -m batchledger --workspace .demo-output/workspace rows totals
+python3 -m batchledger --workspace .demo-output/workspace quality-report quality-report
+python3 -m batchledger --workspace .demo-output/workspace verify
 ```
 
-This repository is being developed from a runnable baseline. Feature milestones
-add a durable local catalog, safe ingestion, quality gates, transformations,
-recoverable pipelines, and delivery verification in that order. Each phase includes
-behavior tests and its design tradeoffs in `docs/`.
+样例全部为合成订单：5 行 CSV 的编号 `001` 和数字字符串原样保留；显式转换后，
+质量规则隔离 1 行负数量，通过的 4 行再次经过零错误门禁，汇总成 NORTH 4000 分、
+SOUTH 3000 分。工具同时生成 `result.json`、`strict-spec.json`、`totals.jsonl`
+并验证转换可复算。输出目录必须不存在；再次体验请换一个目录。
 
-## Development
+```sh
+python3 -m batchledger --workspace .demo-output/workspace export totals .demo-output/delivery.zip --csv
+python3 -m batchledger verify-bundle .demo-output/delivery.zip
+```
 
-All core code and tests use the Python standard library. Tests use temporary
-directories and synthetic records; they never read production data or the home
-directory. `tools/build.py` creates a deterministic executable ZIP containing only
-the application package. See `docs/architecture.md` for module ownership.
+交付包带有原始 JSONL、可选 CSV、manifest 和 provenance，可在没有原工作区的
+机器上校验。CSV 默认转义可能触发电子表格公式的字符串，JSONL 保持原值。
+
+## 离线构建与验证
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 tools/build.py
+python3 -S dist/batchledger.pyz --version
+python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
+```
+
+`dist/batchledger.pyz` 只打包应用源码，复制到另一台有 Python 3.11+ 和 SQLite 的
+机器即可运行；示例和测试留在仓库内。`-S` 禁用 site packages，证明启动不依赖
+第三方包。开发用 Ruff、mypy 和 coverage 是可选检查工具，不参与运行或构建。
+
+## 项目地图
+
+| 入口 | 责任 |
+| --- | --- |
+| `batchledger/commands`、`services` | JSON CLI 与跨模块业务编排 |
+| `batchledger/storage` | SQLite 事务、不可变快照、CAS 别名、审计、备份 |
+| `batchledger/ingest` | 有界解析、ZIP 检查、源字节身份、统计与模式建议 |
+| `batchledger/quality` | 严格规则、跨行去重、通过/隔离分区和完整报告 |
+| `batchledger/transform` | 显式类型转换、表达式、排序/聚合/关联、行血缘与复算 |
+| `batchledger/pipeline` | 持久任务、租约隔离、重试、检查点和取消 |
+| `batchledger/delivery` | 确定性导出、独立校验和按业务键比较版本 |
+| `examples`、`tools/demo.py`、`tests` | 合成输入、可运行服务示例与行为测试 |
+
+[使用指南](docs/usage.md) 包含完整命令表和流水线示例；[运维指南](docs/operations.md)
+说明资源、退出码、备份和故障恢复；[架构说明](docs/architecture.md) 介绍模块边界；
+[后续计划](docs/roadmap.md) 记录尚未实施的工作及原因。各阶段的设计依据位于
+`docs/design-*.md`。提交历史记录本次实际实现过程，样例不包含生产或个人数据。
+
+## 使用边界
+
+工作区面向单机本地文件系统；SQLite 文件与交付包是明文。哈希校验提供内部完整性
+证据，不证明作者身份。流水线可能重复计算，持久检查点和内容身份用于恢复；长步骤
+必须在租约内完成。排序、聚合和物化分区有显式容量上限，超限报错，不静默截断。
+源文件在任务真正执行前必须保留。详细限制与容量选择见运维指南。

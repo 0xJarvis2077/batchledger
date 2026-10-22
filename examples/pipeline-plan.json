@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "intake",
+      "kind": "ingest",
+      "config": {
+        "name": "pipeline.raw",
+        "path": "orders.csv"
+      }
+    },
+    {
+      "id": "normalize",
+      "kind": "transform",
+      "depends_on": [
+        "intake"
+      ],
+      "config": {
+        "name": "pipeline.typed",
+        "plan": {
+          "version": 1,
+          "max_rows": 1000,
+          "max_bytes": 1048576,
+          "operations": [
+            {
+              "op": "text",
+              "field": "region",
+              "mode": "strip"
+            },
+            {
+              "op": "text",
+              "field": "region",
+              "mode": "upper"
+            },
+            {
+              "op": "cast",
+              "field": "quantity",
+              "to": "integer"
+            },
+            {
+              "op": "cast",
+              "field": "unit_price_cents",
+              "to": "integer"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "quality",
+      "kind": "quality",
+      "depends_on": [
+        "normalize"
+      ],
+      "config": {
+        "name": "pipeline.quality",
+        "spec": {
+          "version": 1,
+          "min_rows": 1,
+          "max_errors": 1,
+          "max_records": 1000,
+          "allowed_fields": [
+            "order_id",
+            "region",
+            "quantity",
+            "unit_price_cents"
+          ],
+          "rules": [
+            {
+              "id": "id-present",
+              "kind": "required",
+              "field": "order_id"
+            },
+            {
+              "id": "id-shape",
+              "kind": "regex",
+              "field": "order_id",
+              "pattern": "[0-9]{3}"
+            },
+            {
+              "id": "id-unique",
+              "kind": "unique",
+              "fields": [
+                "order_id"
+              ]
+            },
+            {
+              "id": "region-known",
+              "kind": "enum",
+              "field": "region",
+              "values": [
+                "NORTH",
+                "SOUTH"
+              ]
+            },
+            {
+              "id": "quantity-integer",
+              "kind": "type",
+              "field": "quantity",
+              "type": "integer"
+            },
+            {
+              "id": "quantity-positive",
+              "kind": "range",
+              "field": "quantity",
+              "min": 1
+            },
+            {
+              "id": "price-integer",
+              "kind": "type",
+              "field": "unit_price_cents",
+              "type": "integer"
+            },
+            {
+              "id": "price-positive",
+              "kind": "range",
+              "field": "unit_price_cents",
+              "min": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "totals",
+      "kind": "transform",
+      "depends_on": [
+        "quality"
+      ],
+      "config": {
+        "name": "pipeline.totals",
+        "plan": {
+          "version": 1,
+          "max_rows": 1000,
+          "max_bytes": 1048576,
+          "operations": [
+            {
+              "op": "derive",
+              "field": "amount_cents",
+              "expression": {
+                "multiply": [
+                  {
+                    "field": "quantity"
+                  },
+                  {
+                    "field": "unit_price_cents"
+                  }
+                ]
+              }
+            },
+            {
+              "op": "group",
+              "by": [
+                "region"
+              ],
+              "aggregations": {
+                "orders": {
+                  "op": "count"
+                },
+                "units": {
+                  "op": "sum",
+                  "field": "quantity"
+                },
+                "amount_cents": {
+                  "op": "sum",
+                  "field": "amount_cents"
+                }
+              }
+            },
+            {
+              "op": "sort",
+              "by": [
+                {
+                  "field": "region"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+order_id,region,quantity,unit_price_cents
+001, north ,2,1250
+002,NORTH,3,500
+003,south,1,2000
+004,SOUTH,-2,900
+005, south ,4,250

@@ -13,17 +13,24 @@ declared contract. Persistence adapters can save the report and partitions.
 ```python
 from batchledger.quality import QualitySpec, validate_records, validate_iter
 
-spec = QualitySpec.from_dict({
-    "version": 1,
-    "allowed_fields": ["id", "quantity"],
-    "min_rows": 1,
-    "rules": [
-        {"id": "id-required", "kind": "required", "field": "id"},
-        {"id": "id-unique", "kind": "unique", "fields": ["id"]},
-        {"id": "quantity-type", "kind": "type", "field": "quantity", "type": "integer"},
-        {"id": "quantity-range", "kind": "range", "field": "quantity", "min": 0},
-    ],
-})
+spec = QualitySpec.from_dict(
+    {
+        "version": 1,
+        "allowed_fields": ["id", "quantity"],
+        "min_rows": 1,
+        "rules": [
+            {"id": "id-required", "kind": "required", "field": "id"},
+            {"id": "id-unique", "kind": "unique", "fields": ["id"]},
+            {
+                "id": "quantity-type",
+                "kind": "type",
+                "field": "quantity",
+                "type": "integer",
+            },
+            {"id": "quantity-range", "kind": "range", "field": "quantity", "min": 0},
+        ],
+    }
+)
 result = validate_records([{"id": "synthetic-1", "quantity": 3}], spec)
 assert result.report["passed"]
 assert result.accepted == [{"id": "synthetic-1", "quantity": 3}]

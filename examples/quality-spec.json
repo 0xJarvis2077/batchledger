@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "min_rows": 1,
+  "max_errors": 1,
+  "max_records": 1000,
+  "allowed_fields": ["order_id", "region", "quantity", "unit_price_cents"],
+  "rules": [
+    {"id": "id-present", "kind": "required", "field": "order_id"},
+    {"id": "id-shape", "kind": "regex", "field": "order_id", "pattern": "[0-9]{3}"},
+    {"id": "id-unique", "kind": "unique", "fields": ["order_id"]},
+    {"id": "region-known", "kind": "enum", "field": "region", "values": ["NORTH", "SOUTH"]},
+    {"id": "quantity-integer", "kind": "type", "field": "quantity", "type": "integer"},
+    {"id": "quantity-positive", "kind": "range", "field": "quantity", "min": 1},
+    {"id": "price-integer", "kind": "type", "field": "unit_price_cents", "type": "integer"},
+    {"id": "price-positive", "kind": "range", "field": "unit_price_cents", "min": 1}
+  ]
+}

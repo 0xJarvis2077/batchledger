@@ -1,0 +1,32 @@
+name: Historical acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - m6-delivery
+
+permissions:
+  contents: read
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - name: Replay all seven offline boundaries and six before-after scenarios
+        run: python -S tools/verify_history.py --output history-verification.json
+      - name: Record machine-readable measured evidence in the run log
+        run: |
+          python -S - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('history-verification.json').read_text())
+          print('BATCHLEDGER_HISTORY_JSON=' + json.dumps(report, sort_keys=True))
+          PY

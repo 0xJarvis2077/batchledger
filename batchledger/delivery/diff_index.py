@@ -39,6 +39,8 @@ class DiffIndex:
     def __enter__(self) -> "DiffIndex":
         if self.connection is not None:
             raise RuntimeError("DiffIndex is already open")
+        self.bytes = 0
+        self.rows = {"left_rows": 0, "right_rows": 0}
         self._temporary = tempfile.TemporaryDirectory(prefix="batchledger-diff-", dir=self.directory)
         try:
             self.connection = sqlite3.connect(Path(self._temporary.name) / "index.sqlite")

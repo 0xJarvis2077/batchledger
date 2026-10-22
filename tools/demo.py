@@ -1,18 +1,24 @@
-"""Run the documented synthetic intake, quarantine and aggregation workflow."""
+"""Run the documented synthetic workflow through the durable job queue."""
 
 import argparse
 from pathlib import Path
 
 from batchledger.codec import canonical_json, parse_json
+from batchledger.delivery import (
+    ExportOptions,
+    diff_datasets,
+    export_dataset,
+    verify_bundle,
+)
 from batchledger.errors import ConflictError, IntegrityError
+from batchledger.pipeline import JobQueue, RetryPolicy, Runner
 from batchledger.quality import QualitySpec
-from batchledger.services.intake import import_source
+from batchledger.services.pipeline import builtin_handlers, prepare_plan
 from batchledger.services.quality import load_quality_report, run_quality
-from batchledger.services.transform import replay_transform, run_transform
+from batchledger.services.transform import replay_transform
 from batchledger.storage.catalog import Catalog
 from batchledger.storage.health import verify_catalog
 from batchledger.storage.workspace import Workspace
-from batchledger.transform import TransformPlan
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -28,34 +34,49 @@ def run_demo(destination: Path) -> dict:
 
     Existing directories are refused before opening a workspace. All data is
     synthetic; CSV identifiers remain strings and money stays in integer cents.
-    The JSONL file is a simple local view, not an M6 delivery bundle.
+    Queue checkpoints, a strict accepted-partition check, lineage replay and an
+    independently verified delivery bundle make every milestone observable.
     """
     destination = Path(destination).absolute()
     try:
         destination.mkdir(parents=True, exist_ok=False)
     except FileExistsError as exc:
-        raise ConflictError("demo destination already exists; choose a new path") from exc
+        raise ConflictError(
+            "demo destination already exists; choose a new path"
+        ) from exc
     workspace = destination / "workspace"
     Workspace.initialize(workspace)
-    normalize = TransformPlan.from_dict(load_example("normalize-plan.json"))
-    aggregate = TransformPlan.from_dict(load_example("aggregate-plan.json"))
     quality_data = load_example("quality-spec.json")
-    quality = QualitySpec.from_dict(quality_data)
     strict_data = {**quality_data, "max_errors": 0}
     strict = QualitySpec.from_dict(strict_data)
     with Catalog(workspace) as catalog:
-        raw = import_source(catalog, "orders.raw", EXAMPLES / "orders.csv")
-        typed = run_transform(catalog, raw.id, "orders.typed", normalize)
-        checked = run_quality(catalog, typed["dataset_id"], "orders.quality", quality)
+        plan = prepare_plan(catalog, load_example("pipeline-plan.json"), EXAMPLES)
+        queue = JobQueue(catalog.database)
+        policy = RetryPolicy(max_attempts=2, base_delay=0)
+        job = queue.enqueue(plan, "demo-orders-v1", retry_policy=policy)
+        runner = Runner(queue, builtin_handlers(catalog))
+        finished = runner.run_once("demo-worker", lease_seconds=300)
+        if finished is None or finished.state != "succeeded" or finished.result is None:
+            detail = "no job claimed" if finished is None else finished.last_error
+            raise IntegrityError(f"synthetic pipeline did not succeed: {detail}")
+        repeated = queue.enqueue(plan, "demo-orders-v1", retry_policy=policy)
+        if repeated.id != job.id or runner.run_once("demo-worker") is not None:
+            raise IntegrityError("completed synthetic job was not idempotent")
+        steps = finished.result["steps"]
+        raw, typed, checked, output = (
+            steps["intake"],
+            steps["normalize"],
+            steps["quality"],
+            steps["totals"],
+        )
         if not checked["passed"]:
             raise IntegrityError("synthetic quarantine example unexpectedly failed")
         clean = checked["dataset_id"]
         strict_result = run_quality(catalog, clean, "orders.strict", strict)
         if not strict_result["passed"]:
             raise IntegrityError("accepted partition failed the strict quality gate")
-        output = run_transform(catalog, clean, "orders.totals", aggregate)
         references = {
-            "raw": raw.id,
+            "raw": raw["dataset_id"],
             "typed": typed["dataset_id"],
             "clean": clean,
             "quarantine": checked["rejected_id"],
@@ -68,6 +89,15 @@ def run_demo(destination: Path) -> dict:
         report = load_quality_report(catalog, checked["report_id"])
         replay_transform(catalog, typed["dataset_id"])
         replay_transform(catalog, output["dataset_id"])
+        difference = diff_datasets(
+            catalog, typed["dataset_id"], clean, keys=["order_id"], sample_limit=0
+        )
+        delivery = export_dataset(
+            catalog,
+            output["dataset_id"],
+            destination / "delivery.zip",
+            ExportOptions(include_csv=True),
+        )
         verification = verify_catalog(catalog)
         result = {
             "workspace": str(workspace),
@@ -77,8 +107,20 @@ def run_demo(destination: Path) -> dict:
             "strict_passed": strict_result["passed"],
             "totals": records,
             "verified": verification["verified"],
+            "diff_counts": difference["counts"],
+            "delivery": delivery,
+            "pipeline": {
+                "job_id": job.id,
+                "state": finished.state,
+                "attempts": finished.attempts,
+                "checkpoint_steps": sorted(queue.checkpoints(job.id)),
+                "idempotency_reused": repeated.id == job.id,
+            },
         }
-    with (destination / "totals.jsonl").open("x", encoding="utf-8", newline="\n") as text:
+    result["bundle_verification"] = verify_bundle(destination / "delivery.zip")
+    with (destination / "totals.jsonl").open(
+        "x", encoding="utf-8", newline="\n"
+    ) as text:
         for record in records:
             text.write(canonical_json(record) + "\n")
     (destination / "strict-spec.json").write_text(

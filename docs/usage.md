@@ -6,8 +6,9 @@
 
 ## 快速样例和逐步操作
 
-`python3 -m tools.demo --output .demo-output` 使用真实服务 API 执行完整 M1–M4
-流程，输出目录必须不存在。要观察每一步，可在另一个全新工作区执行下面的 POSIX
+`python3 -m tools.demo --output .demo-output` 使用真实队列、服务和交付 API 执行完整
+M1–M6 流程，输出目录必须不存在。结果包含任务 ID、检查点、质量计数、版本差异计数
+及交付包校验结果。要观察每一步，可在另一个全新工作区执行下面的 POSIX
 shell 脚本。`field` 只用标准库读取命令返回值，保存 ID 后建立显式别名。
 
 ```sh

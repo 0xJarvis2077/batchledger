@@ -84,7 +84,7 @@ worker 在步骤之间心跳，单个同步步骤必须在 lease-seconds 内完�
 | quality | 10 万行；每条 1 MiB；10 万 distinct rule/key；1000 issues；256 字段统计 | unique 用临时 SQLite；物化 API 保存两分区；流式 API 保留有界样本 |
 | transform | 10 万行；64 MiB；100 个操作；计划 8 MiB | 行操作可流式；sort/dedupe/group/lookup 为有界全量操作；每阶段检查预算 |
 | pipeline | 128 步；4096 依赖边；计划 1 MiB；单步骤 config 64 KiB；checkpoint 和最终结果各 256 KiB | 队列/检查点/事件持久化；结果只传小型元数据，不传完整数据批次 |
-| delivery | ZIP/成员 512 MiB；展开 768 MiB；metadata/记录 1 MiB；100 万行 | 导出临时文件与 ZIP；独立校验检查声明和实际数据 |
+| delivery | ZIP/成员 512 MiB；展开 768 MiB；metadata/记录 1 MiB；100 万行 | 导出和校验都使用私有临时文件；检查声明和实际数据 |
 | diff | 每侧 100 万行；逻辑索引字节 512 MiB；样本字节 1 MiB | 临时 SQLite，数据库页开销另计；默认每类最多20个样本 |
 
 容量上限限制逻辑数据规模，不等同于进程 RSS 或操作系统磁盘配额。选择符合本机资源

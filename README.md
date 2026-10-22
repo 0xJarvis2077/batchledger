@@ -19,12 +19,14 @@ python3 -m batchledger --workspace .demo-output/workspace verify
 
 样例全部为合成订单：5 行 CSV 的编号 `001` 和数字字符串原样保留；显式转换后，
 质量规则隔离 1 行负数量，通过的 4 行再次经过零错误门禁，汇总成 NORTH 4000 分、
-SOUTH 3000 分。工具同时生成 `result.json`、`strict-spec.json`、`totals.jsonl`
-并验证转换可复算。输出目录必须不存在；再次体验请换一个目录。
+SOUTH 3000 分。四个数据步骤通过真实队列执行，保存检查点并验证相同请求复用任务。
+工具生成 `result.json`、`strict-spec.json`、`totals.jsonl` 和带 CSV 的 `delivery.zip`，
+验证转换可复算、交付包完整且版本差异只移除了坏行。输出目录必须不存在；再次体验
+请换一个目录。还可以手动再导出一份：
 
 ```sh
-python3 -m batchledger --workspace .demo-output/workspace export totals .demo-output/delivery.zip --csv
-python3 -m batchledger verify-bundle .demo-output/delivery.zip
+python3 -m batchledger --workspace .demo-output/workspace export totals .demo-output/delivery-copy.zip --csv
+python3 -m batchledger verify-bundle .demo-output/delivery-copy.zip
 ```
 
 交付包带有原始 JSONL、可选 CSV、manifest 和 provenance，可在没有原工作区的
@@ -59,7 +61,8 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 [使用指南](docs/usage.md) 包含完整命令表和流水线示例；[运维指南](docs/operations.md)
 说明资源、退出码、备份和故障恢复；[架构说明](docs/architecture.md) 介绍模块边界；
 [后续计划](docs/roadmap.md) 记录尚未实施的工作及原因。各阶段的设计依据位于
-`docs/design-*.md`。提交历史记录本次实际实现过程，样例不包含生产或个人数据。
+`docs/design-*.md`；[阶段证据](docs/milestones.md) 提供实现范围和历史验收入口。
+提交历史记录本次实际实现过程，样例不包含生产或个人数据。
 
 ## 使用边界
 

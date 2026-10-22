@@ -28,6 +28,7 @@ class ReadOptions:
     max_json_depth: int = 64
     max_archive_members: int = 100
     max_archive_bytes: int = 256 * 1024 * 1024
+    max_archive_metadata_bytes: int = 2 * 1024 * 1024
     max_compression_ratio: int = 100
     archive_member: str | None = None
 

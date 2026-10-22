@@ -9,6 +9,7 @@ from batchledger.ingest.json_reader import json_records, jsonl_records
 from batchledger.ingest.options import ReadOptions
 from batchledger.ingest.source import detect_format, validate_source
 from batchledger.ingest.streams import text_stream
+from batchledger.ingest.zip_reader import zip_records
 
 
 def read_records(path: Path, options: ReadOptions | None = None) -> Iterator[dict]:
@@ -20,6 +21,9 @@ def read_records(path: Path, options: ReadOptions | None = None) -> Iterator[dic
     options = options or ReadOptions()
     validate_source(path, options)
     format_name = detect_format(path, options.format)
+    if format_name == "zip":
+        yield from zip_records(path, options)
+        return
     adapters = {"csv": csv_records, "jsonl": jsonl_records, "json": json_records}
     if format_name not in adapters:
         raise IntakeError("this format adapter is not available", source=path.name)

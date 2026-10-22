@@ -4,8 +4,11 @@ from batchledger.ingest.errors import IntakeError, IntakeLimitError
 from batchledger.ingest.options import ReadOptions
 from batchledger.ingest.reader import read_records
 from batchledger.ingest.source import SourceInfo, fingerprint, inspect_source
+from batchledger.ingest.archive import ArchiveMember
+from batchledger.ingest.zip_reader import inspect_archive
 
 __all__ = [
     "IntakeError", "IntakeLimitError", "ReadOptions", "SourceInfo",
     "fingerprint", "inspect_source", "read_records",
+    "ArchiveMember", "inspect_archive",
 ]

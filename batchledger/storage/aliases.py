@@ -1,6 +1,6 @@
 """Optimistic alias updates keep human references separate from immutable data."""
 
-from batchledger.errors import ConflictError, NotFoundError
+from batchledger.errors import ConflictError, NotFoundError, ValidationError
 from batchledger.storage.audit import append_event
 from batchledger.storage.clock import utc_now
 from batchledger.storage.database import Database
@@ -27,6 +27,12 @@ class AliasRepository:
         """Create with revision zero; update only from the exact known revision."""
         name(label, "alias")
         content_id(identifier)
+        if len(label) == 64 and all(
+            character in "0123456789abcdef" for character in label
+        ):
+            raise ValidationError(
+                "alias must not look like a dataset content identifier"
+            )
         integer(expected_revision, "expected_revision")
         with self.database.transaction() as connection:
             if (

@@ -76,3 +76,21 @@ class StorageRegressionTests(unittest.TestCase):
             object_value(cycle)
         with self.assertRaises(ValidationError):
             object_value({"tuple": (1, 2)})
+
+    def test_hash_shaped_alias_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            Workspace.initialize(root)
+            with Catalog(root) as catalog:
+                item = catalog.put("data", [])
+                with self.assertRaises(ValidationError):
+                    catalog.aliases.set("a" * 64, item.id)
+                self.assertEqual(catalog.aliases.list(), [])
+
+    def test_corrupt_database_is_a_domain_integrity_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            Workspace.initialize(root)
+            (root / "catalog.sqlite3").write_bytes(b"damaged synthetic catalog")
+            with self.assertRaises(IntegrityError):
+                Catalog(root)

@@ -4,8 +4,9 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from batchledger.codec import canonical_json
-from batchledger.errors import ValidationError
+from batchledger.codec import canonical_json, digest
+from batchledger.errors import IntegrityError, ValidationError
+from batchledger.transform.lineage import receipt, verify_receipt
 from batchledger.transform.operations import GLOBAL_NAMES, apply, apply_batch
 from batchledger.transform.plan import TransformPlan
 from batchledger.transform.rows import Row, copy_record
@@ -68,8 +69,10 @@ def iter_transformed(records: Iterable[dict], plan: TransformPlan) -> Iterator[d
     used = 0
     max_bytes = plan.max_bytes
     for row in checked_rows(records, plan):
-        current = row
+        current: Row | None = row
         for operation in operations:
+            if current is None:
+                break
             result = list(row_step([current], operation))
             if not result:
                 current = None
@@ -88,10 +91,72 @@ def iter_transformed(records: Iterable[dict], plan: TransformPlan) -> Iterator[d
 def transform_records(records: Iterable[dict], plan: TransformPlan) -> TransformResult:
     """Apply a full plan under bounded memory and publish no partial result."""
     rows = list(checked_rows(records, plan))
-    for operation in plan.operations:
-        transformed = apply_batch(rows, operation) if operation["op"] in GLOBAL_NAMES else row_step(rows, operation)
+    initial = receipt([row.data for row in rows])
+    previous = initial
+    stages = []
+    for index, operation in enumerate(plan.operations, 1):
+        transformed = (
+            apply_batch(rows, operation)
+            if operation["op"] in GLOBAL_NAMES
+            else row_step(rows, operation)
+        )
         rows = check_output(transformed, plan)
+        current = receipt([row.data for row in rows])
+        stages.append(
+            {
+                "index": index,
+                "op": operation["op"],
+                "operation_digest": digest(operation),
+                "input_count": previous["count"],
+                "input_digest": previous["digest"],
+                "output_count": current["count"],
+                "output_digest": current["digest"],
+                "output_bytes": current["bytes"],
+            }
+        )
+        previous = current
     output = [copy_record(row.data) for row in rows]
-    lineage = {"plan_digest": plan.fingerprint, "output_count": len(output),
-               "rows": [{"output_row": index, "source_rows": list(row.sources)} for index, row in enumerate(rows, 1)]}
+    lineage = {
+        "version": 1,
+        "plan_digest": plan.fingerprint,
+        "input_count": initial["count"],
+        "input_digest": initial["digest"],
+        "output_count": previous["count"],
+        "output_digest": previous["digest"],
+        "output_bytes": previous["bytes"],
+        "stages": stages,
+        "rows": [
+            {"output_row": index, "source_rows": list(row.sources)}
+            for index, row in enumerate(rows, 1)
+        ],
+    }
     return TransformResult(output, lineage)
+
+
+def verify_result(result: TransformResult, plan: TransformPlan | None = None) -> None:
+    """Verify a result receipt and optionally match it to the expected plan."""
+    verify_receipt(result.records, result.lineage)
+    if plan is None:
+        return
+    if result.lineage["plan_digest"] != plan.fingerprint:
+        raise IntegrityError("Result was produced for a different plan")
+    stages = result.lineage["stages"]
+    if len(stages) != len(plan.operations):
+        raise IntegrityError("Result stage count differs from plan")
+    for operation, stage in zip(plan.operations, stages):
+        if (
+            digest(operation) != stage["operation_digest"]
+            or operation["op"] != stage["op"]
+        ):
+            raise IntegrityError("Result stage differs from plan operation")
+
+
+def replay_result(
+    records: Iterable[dict], plan: TransformPlan, expected: TransformResult
+) -> TransformResult:
+    """Recompute transformations and require exact content and lineage equality."""
+    verify_result(expected, plan)
+    actual = transform_records(records, plan)
+    if actual != expected:
+        raise IntegrityError("Replay differs from expected records or lineage")
+    return actual

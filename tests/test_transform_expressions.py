@@ -16,11 +16,22 @@ class ExpressionTests(unittest.TestCase):
         self.assertEqual(evaluate(expression, record or {}), expected)
 
     def test_arithmetic(self):
-        for name, expected in [("add", 9), ("subtract", 3), ("multiply", 18), ("divide", 2), ("modulo", 0)]:
+        for name, expected in [
+            ("add", 9),
+            ("subtract", 3),
+            ("multiply", 18),
+            ("divide", 2),
+            ("modulo", 0),
+        ]:
             self.check({name: [literal(6), literal(3)]}, expected)
 
     def test_order_comparisons(self):
-        for name, expected in [("lt", True), ("le", True), ("gt", False), ("ge", False)]:
+        for name, expected in [
+            ("lt", True),
+            ("le", True),
+            ("gt", False),
+            ("ge", False),
+        ]:
             self.check({name: [literal(2), literal(3)]}, expected)
         self.check({"lt": [literal("a"), literal("b")]}, True)
 
@@ -30,7 +41,13 @@ class ExpressionTests(unittest.TestCase):
         self.check({"ne": [literal(None), literal(0)]}, True)
 
     def test_nested_conditional(self):
-        expression = {"if": [{"gt": [{"field": "amount"}, literal(10)]}, literal("large"), literal("small")]}
+        expression = {
+            "if": [
+                {"gt": [{"field": "amount"}, literal(10)]},
+                literal("large"),
+                literal("small"),
+            ]
+        }
         self.check(expression, "large", {"amount": 11})
         self.check(expression, "small", {"amount": 10})
 
@@ -49,15 +66,28 @@ class ExpressionTests(unittest.TestCase):
         self.check({"coalesce": [literal(None), literal(None)]}, None)
 
     def test_concat_is_explicit(self):
-        self.check({"concat": [literal("A"), {"field": "suffix"}]}, "AB", {"suffix": "B"})
+        self.check(
+            {"concat": [literal("A"), {"field": "suffix"}]}, "AB", {"suffix": "B"}
+        )
 
     def test_invalid_syntax(self):
-        cases = ["__import__('os')", {}, {"field": "x", "literal": 1},
-                 {"eval": "1+1"}, {"add": [literal(1)]}, {"and": []},
-                 {"if": [literal(True), literal(1)]}, {"literal": object()},
-                 {"field": ""}, {"concat": [literal("a")] * 33}]
+        cases = [
+            "__import__('os')",
+            {},
+            {"field": "x", "literal": 1},
+            {"eval": "1+1"},
+            {"add": [literal(1)]},
+            {"and": []},
+            {"if": [literal(True), literal(1)]},
+            {"literal": object()},
+            {"field": ""},
+            {"concat": [literal("a")] * 33},
+        ]
         for expression in cases:
-            with self.subTest(expression=expression), self.assertRaises(ValidationError):
+            with (
+                self.subTest(expression=expression),
+                self.assertRaises(ValidationError),
+            ):
                 validate(expression)
 
     def test_nesting_is_bounded(self):
@@ -68,12 +98,21 @@ class ExpressionTests(unittest.TestCase):
             validate(expression)
 
     def test_type_errors_do_not_coerce(self):
-        cases = [{"add": [literal(True), literal(1)]}, {"multiply": [literal("x"), literal(3)]},
-                 {"concat": [literal("x"), literal(3)]}, {"and": [literal(1)]},
-                 {"lt": [literal(None), literal(1)]}, {"lt": [literal(True), literal(2)]},
-                 {"divide": [literal(1), literal(0)]}, {"modulo": [literal(1), literal(0)]},
-                 {"multiply": [literal(1e308), literal(1e308)]}]
+        cases = [
+            {"add": [literal(True), literal(1)]},
+            {"multiply": [literal("x"), literal(3)]},
+            {"concat": [literal("x"), literal(3)]},
+            {"and": [literal(1)]},
+            {"lt": [literal(None), literal(1)]},
+            {"lt": [literal(True), literal(2)]},
+            {"divide": [literal(1), literal(0)]},
+            {"modulo": [literal(1), literal(0)]},
+            {"multiply": [literal(1e308), literal(1e308)]},
+        ]
         for expression in cases:
-            with self.subTest(expression=expression), self.assertRaises(ValidationError):
+            with (
+                self.subTest(expression=expression),
+                self.assertRaises(ValidationError),
+            ):
                 validate(expression)
                 evaluate(expression, {})

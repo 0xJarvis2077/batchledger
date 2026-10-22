@@ -57,3 +57,35 @@ Lookup supports only many-to-one joins against at most 10000 inline records.
 Duplicate right-side keys fail during plan validation. Left joins insert null for
 unmatched selected columns; inner joins drop unmatched rows. The plan fingerprint
 includes reference records, so changing enrichment data changes the plan identity.
+
+## Receipts and replay
+
+The materialized result contains `records` and a versioned `lineage` object.
+Receipts include plan digest, input/output count and digest, output byte size,
+per-stage receipts and output-to-source row mappings. Hashes are SHA-256 of
+canonical UTF-8 JSON records followed by newline, preserving record order.
+Grouping and deduplication merge provenance; filtering drops it. Empty global
+aggregates have no source row identities. No timestamps enter content identity.
+
+`verify_result(result, plan=None)` detects internal inconsistency, changed output
+bytes, broken receipt chains, invalid source locations and mismatched plans. A
+self-consistent receipt is not a signature and does not prove who produced it.
+`replay_result(input_records, plan, expected_result)` executes the plan again and
+requires exactly equal records and lineage, including filtered-out input identity.
+
+## Resource and compatibility decisions
+
+Plans are capped at 8 MiB and 100 operations. Lookup reference rows are capped at
+10000; JSON nesting is capped at 64 levels. `max_bytes` measures canonical UTF-8
+record bytes, not Python heap usage; object overhead and row lineage add memory.
+Materialized execution may retain input and output batches simultaneously. These
+limits bound data volume but are not a hard process RSS quota. Use smaller limits
+for wide data and process isolation when a strict operating-system limit is needed.
+Streaming plans retain only a row, their static config and counters. They still
+enforce total input and output byte limits, and can yield before a late error.
+
+Validation runs include strict configuration boundaries, Unicode and nesting,
+generator failure, 2000-row grouped reconciliation, mutable-input isolation,
+deterministic replay and a complete import-like normalization-to-delivery dataset.
+README integration and CLI command exposure are owned by the parent milestone
+integration, so this feature branch intentionally changes only its design document.

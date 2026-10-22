@@ -18,8 +18,12 @@ NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\
 
 def validate(operation: dict[str, Any]) -> None:
     """Validate a cast declaration independently of any records."""
-    keys(operation, {"op", "field", "to"},
-         {"target", "overwrite", "allow_null", "on_error"}, "cast")
+    keys(
+        operation,
+        {"op", "field", "to"},
+        {"target", "overwrite", "allow_null", "on_error"},
+        "cast",
+    )
     field(operation["field"])
     choice(operation["to"], TARGETS, "cast.to")
     if "target" in operation:
@@ -42,11 +46,15 @@ def convert(value: Any, target: str) -> Any:
                 raise ValidationError("integer representation is too long") from exc
         raise ValidationError("integer requires an integer or decimal digit string")
     if target == "number":
-        if type(value) in (int, float) or (isinstance(value, str) and NUMBER.fullmatch(value)):
+        if type(value) in (int, float) or (
+            isinstance(value, str) and NUMBER.fullmatch(value)
+        ):
             try:
                 converted = float(value)
             except (ValueError, OverflowError) as exc:
-                raise ValidationError("number is outside the finite float range") from exc
+                raise ValidationError(
+                    "number is outside the finite float range"
+                ) from exc
             if math.isfinite(converted):
                 return converted
         raise ValidationError("number requires a finite numeric representation")
@@ -69,7 +77,9 @@ def convert(value: Any, target: str) -> Any:
             return str(value)
         raise ValidationError("string accepts only scalar string, boolean or number")
     if target == "date":
-        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        if not isinstance(value, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value
+        ):
             raise ValidationError("date requires YYYY-MM-DD")
         try:
             return date.fromisoformat(value).isoformat()
@@ -79,12 +89,12 @@ def convert(value: Any, target: str) -> Any:
         if not isinstance(value, str) or "T" not in value:
             raise ValidationError("datetime requires ISO 8601 with T and timezone")
         try:
-            converted = datetime.fromisoformat(value)
+            converted_datetime = datetime.fromisoformat(value)
         except ValueError as exc:
             raise ValidationError("invalid ISO datetime") from exc
-        if converted.tzinfo is None or converted.utcoffset() is None:
+        if converted_datetime.tzinfo is None or converted_datetime.utcoffset() is None:
             raise ValidationError("datetime must have an explicit timezone")
-        return converted.isoformat()
+        return converted_datetime.isoformat()
     if target == "json":
         if not isinstance(value, str):
             raise ValidationError("json conversion requires a JSON string")

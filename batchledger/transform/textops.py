@@ -27,7 +27,9 @@ def validate(operation: dict[str, Any]) -> None:
     for option in ("overwrite", "allow_null"):
         if option in operation and type(operation[option]) is not bool:
             raise ValidationError(f"text.{option} must be boolean")
-    if "chars" in operation and (not isinstance(operation["chars"], str) or not operation["chars"]):
+    if "chars" in operation and (
+        not isinstance(operation["chars"], str) or not operation["chars"]
+    ):
         raise ValidationError("strip.chars must be a nonempty string")
     if mode == "replace":
         if not isinstance(operation["old"], str) or not operation["old"]:
@@ -60,5 +62,7 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any]:
     elif mode == "casefold":
         result = value.casefold()
     else:
-        result = value.replace(operation["old"], operation["new"], operation.get("count", -1))
+        result = value.replace(
+            operation["old"], operation["new"], operation.get("count", -1)
+        )
     return dict(record, **{target: result})

@@ -6,7 +6,13 @@ from typing import Any
 from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
 from batchledger.transform.rows import Row, read_field
-from batchledger.transform.validation import choice, field, field_list, keys, object_value
+from batchledger.transform.validation import (
+    choice,
+    field,
+    field_list,
+    keys,
+    object_value,
+)
 
 
 def record_key(record: dict, fields: list[str]) -> str:
@@ -19,7 +25,9 @@ def validate(operation: dict[str, Any]) -> None:
     if operation["op"] == "dedupe":
         keys(operation, {"op", "keys"}, {"keep"}, "dedupe")
         field_list(operation["keys"], "dedupe.keys")
-        choice(operation.get("keep", "first"), {"first", "last", "error"}, "dedupe.keep")
+        choice(
+            operation.get("keep", "first"), {"first", "last", "error"}, "dedupe.keep"
+        )
         return
     keys(operation, {"op", "by"}, set(), "sort")
     if not isinstance(operation["by"], list) or not operation["by"]:

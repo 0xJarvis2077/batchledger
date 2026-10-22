@@ -10,9 +10,19 @@ from batchledger.transform.rows import json_value, read_field
 from batchledger.transform.validation import field, object_value
 
 
-ARITHMETIC = {"add": operator.add, "subtract": operator.sub,
-              "multiply": operator.mul, "divide": operator.truediv, "modulo": operator.mod}
-COMPARISONS = {"lt": operator.lt, "le": operator.le, "gt": operator.gt, "ge": operator.ge}
+ARITHMETIC = {
+    "add": operator.add,
+    "subtract": operator.sub,
+    "multiply": operator.mul,
+    "divide": operator.truediv,
+    "modulo": operator.mod,
+}
+COMPARISONS = {
+    "lt": operator.lt,
+    "le": operator.le,
+    "gt": operator.gt,
+    "ge": operator.ge,
+}
 
 
 def validate(expression: Any) -> None:
@@ -65,7 +75,9 @@ def boolean(value: Any) -> bool:
 
 def number(value: Any) -> int | float:
     """Arithmetic excludes booleans, nulls and non-finite floats."""
-    if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
+    if type(value) not in (int, float) or (
+        type(value) is float and not math.isfinite(value)
+    ):
         raise ValidationError("Arithmetic requires finite numbers")
     return value
 
@@ -84,7 +96,9 @@ def evaluate(expression: dict[str, Any], record: dict[str, Any]) -> Any:
     if name == "is_null":
         return evaluate(argument, record) is None
     if name == "if":
-        selected = argument[1] if boolean(evaluate(argument[0], record)) else argument[2]
+        selected = (
+            argument[1] if boolean(evaluate(argument[0], record)) else argument[2]
+        )
         return evaluate(selected, record)
     if name == "and":
         return all(boolean(evaluate(child, record)) for child in argument)
@@ -102,7 +116,9 @@ def evaluate(expression: dict[str, Any], record: dict[str, Any]) -> Any:
         try:
             return number(ARITHMETIC[name](left, right))
         except (ZeroDivisionError, OverflowError) as exc:
-            raise ValidationError(f"{name} is undefined or exceeds numeric range") from exc
+            raise ValidationError(
+                f"{name} is undefined or exceeds numeric range"
+            ) from exc
     if name in {"eq", "ne"}:
         equal = canonical_json(values[0]) == canonical_json(values[1])
         return equal if name == "eq" else not equal

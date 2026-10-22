@@ -1,10 +1,20 @@
 """Registry and dispatch for row-local transformation operations."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from batchledger.errors import ValidationError
-from batchledger.transform import conversion, expressions, grouping, lookup, ordering, projection, textops
+from batchledger.transform import (
+    conversion,
+    expressions,
+    grouping,
+    lookup,
+    ordering,
+    projection,
+    textops,
+)
 from batchledger.transform.validation import field, keys
+from batchledger.transform.rows import Row
 
 
 GLOBAL_NAMES = {"sort", "dedupe", "group", "lookup"}
@@ -50,7 +60,11 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any] |
     if name == "text":
         return textops.apply(record, operation)
     if name == "filter":
-        return record if expressions.boolean(expressions.evaluate(operation["where"], record)) else None
+        return (
+            record
+            if expressions.boolean(expressions.evaluate(operation["where"], record))
+            else None
+        )
     if name == "derive":
         target = operation["field"]
         if target in record and not operation.get("overwrite", False):
@@ -60,7 +74,7 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any] |
     raise ValidationError(f"Unknown operation: {name}")
 
 
-def apply_batch(rows: list, operation: dict[str, Any]) -> list:
+def apply_batch(rows: list[Row], operation: dict[str, Any]) -> Iterable[Row]:
     """Dispatch global operations while retaining provenance envelopes."""
     name = operation["op"]
     if name == "sort":

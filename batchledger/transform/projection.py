@@ -4,7 +4,13 @@ from typing import Any
 
 from batchledger.errors import ValidationError
 from batchledger.transform.rows import copy_record, read_field
-from batchledger.transform.validation import choice, field, field_list, keys, object_value
+from batchledger.transform.validation import (
+    choice,
+    field,
+    field_list,
+    keys,
+    object_value,
+)
 
 
 NAMES = {"select", "drop", "rename", "defaults"}
@@ -53,7 +59,11 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any]:
         if not ignore_missing:
             for key in operation["fields"]:
                 read_field(record, key)
-        return {key: value for key, value in record.items() if key not in operation["fields"]}
+        return {
+            key: value
+            for key, value in record.items()
+            if key not in operation["fields"]
+        }
     if name == "rename":
         mapping = operation["mapping"]
         if not ignore_missing:
@@ -68,6 +78,8 @@ def apply(record: dict[str, Any], operation: dict[str, Any]) -> dict[str, Any]:
         return result
     result = dict(record)
     for key, value in copy_record(operation["values"]).items():
-        if key not in result or (operation.get("on_null", False) and result[key] is None):
+        if key not in result or (
+            operation.get("on_null", False) and result[key] is None
+        ):
             result[key] = value
     return result

@@ -32,7 +32,9 @@ def field(value: Any, label: str = "field") -> str:
     return value
 
 
-def field_list(value: Any, label: str = "fields", allow_empty: bool = False) -> list[str]:
+def field_list(
+    value: Any, label: str = "fields", allow_empty: bool = False
+) -> list[str]:
     """Validate an ordered set of field names."""
     if not isinstance(value, list) or (not value and not allow_empty):
         raise ValidationError(f"{label} must be a nonempty list")

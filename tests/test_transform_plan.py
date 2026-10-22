@@ -25,18 +25,29 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(first.fingerprint, second.fingerprint)
 
     def test_invalid_plans_are_rejected(self):
-        cases = [None, [], {}, {"operations": {}}, {"operations": [None]},
-                 {"operations": [], "other": 1}, {"operations": [], "version": True},
-                 {"operations": [], "version": 2}, {"operations": [], "max_rows": 0},
-                 {"operations": [], "max_rows": True}, {"operations": [], "max_bytes": -1},
-                 {"operations": [{"op": "exec", "code": "print(1)"}]},
-                 {"operations": [{"op": "select", "fields": ["id", "id"]}]},
-                 {"operations": [{"op": "select", "fields": [""]}]},
-                 {"operations": [{"op": "select", "fields": ["id"], "missing": "null"}]}]
+        cases = [
+            None,
+            [],
+            {},
+            {"operations": {}},
+            {"operations": [None]},
+            {"operations": [], "other": 1},
+            {"operations": [], "version": True},
+            {"operations": [], "version": 2},
+            {"operations": [], "max_rows": 0},
+            {"operations": [], "max_rows": True},
+            {"operations": [], "max_bytes": -1},
+            {"operations": [{"op": "exec", "code": "print(1)"}]},
+            {"operations": [{"op": "select", "fields": ["id", "id"]}]},
+            {"operations": [{"op": "select", "fields": [""]}]},
+            {"operations": [{"op": "select", "fields": ["id"], "missing": "null"}]},
+        ]
         for value in cases:
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 TransformPlan.from_dict(value)
 
     def test_max_operation_count(self):
         with self.assertRaises(ValidationError):
-            TransformPlan.from_dict({"operations": [{"op": "select", "fields": []}] * 101})
+            TransformPlan.from_dict(
+                {"operations": [{"op": "select", "fields": []}] * 101}
+            )

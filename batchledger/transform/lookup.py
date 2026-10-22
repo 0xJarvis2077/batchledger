@@ -1,17 +1,28 @@
 """Bounded many-to-one lookup joins against explicit inline reference records."""
 
+from collections.abc import Iterator
 from typing import Any
 
 from batchledger.errors import ValidationError
 from batchledger.transform.ordering import record_key
 from batchledger.transform.rows import Row, copy_record, read_field
-from batchledger.transform.validation import choice, field, field_list, keys, object_value
+from batchledger.transform.validation import (
+    choice,
+    field,
+    field_list,
+    keys,
+    object_value,
+)
 
 
 def validate(operation: dict[str, Any]) -> None:
     """No implicit file loading, duplicate lookup keys, or destination collisions."""
-    keys(operation, {"op", "left_keys", "right_keys", "records", "select"},
-         {"mode", "overwrite"}, "lookup")
+    keys(
+        operation,
+        {"op", "left_keys", "right_keys", "records", "select"},
+        {"mode", "overwrite"},
+        "lookup",
+    )
     left = field_list(operation["left_keys"], "lookup.left_keys")
     right = field_list(operation["right_keys"], "lookup.right_keys")
     if len(left) != len(right):
@@ -41,10 +52,11 @@ def validate(operation: dict[str, Any]) -> None:
             read_field(record, name)
 
 
-def lookup_rows(rows: list[Row], operation: dict[str, Any]) -> list[Row]:
+def lookup_rows(rows: list[Row], operation: dict[str, Any]) -> Iterator[Row]:
     """Enrich or discard rows without multiplying the input cardinality."""
-    references = {record_key(row, operation["right_keys"]): row for row in operation["records"]}
-    output = []
+    references = {
+        record_key(row, operation["right_keys"]): row for row in operation["records"]
+    }
     for row in rows:
         reference = references.get(record_key(row.data, operation["left_keys"]))
         if reference is None and operation.get("mode", "left") == "inner":
@@ -54,5 +66,4 @@ def lookup_rows(rows: list[Row], operation: dict[str, Any]) -> list[Row]:
             if target in data and not operation.get("overwrite", False):
                 raise ValidationError(f"lookup would overwrite field: {target}")
             data[target] = reference[source] if reference is not None else None
-        output.append(row.with_data(copy_record(data)))
-    return output
+        yield row.with_data(copy_record(data))

@@ -11,12 +11,19 @@ def json_value(value: Any, depth: int = 0) -> None:
     """Reject Python-only types before serialization can silently coerce them."""
     if depth > 64:
         raise ValidationError("JSON nesting exceeds 64 levels")
-    if value is None or type(value) in (str, bool, int, float):
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeError as exc:
+            raise ValidationError("JSON strings must be valid UTF-8") from exc
+        return
+    if value is None or type(value) in (bool, int, float):
         return
     if isinstance(value, dict):
         for name, child in value.items():
             if not isinstance(name, str):
                 raise ValidationError("Record object keys must be strings")
+            json_value(name, depth + 1)
             json_value(child, depth + 1)
         return
     if isinstance(value, list):

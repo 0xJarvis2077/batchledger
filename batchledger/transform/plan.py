@@ -6,6 +6,7 @@ from typing import Any
 from batchledger.codec import canonical_json, digest, parse_json
 from batchledger.errors import ValidationError
 from batchledger.transform.operations import validate
+from batchledger.transform.rows import json_value
 from batchledger.transform.validation import keys, object_value, positive_int
 
 
@@ -19,6 +20,7 @@ class TransformPlan:
     def from_dict(cls, mapping: dict[str, Any]) -> "TransformPlan":
         """Validate all configuration before records are consumed."""
         value = object_value(mapping, "plan")
+        json_value(value)
         keys(value, {"operations"}, {"version", "max_rows", "max_bytes"}, "plan")
         if type(value.get("version", 1)) is not int or value.get("version", 1) != 1:
             raise ValidationError("Only transform plan version 1 is supported")
@@ -31,10 +33,17 @@ class TransformPlan:
         normalized = {
             "version": 1,
             "operations": operations,
-            "max_rows": positive_int(value.get("max_rows", 100_000), "max_rows", 10_000_000),
-            "max_bytes": positive_int(value.get("max_bytes", 64 * 1024 * 1024), "max_bytes", 2**40),
+            "max_rows": positive_int(
+                value.get("max_rows", 100_000), "max_rows", 10_000_000
+            ),
+            "max_bytes": positive_int(
+                value.get("max_bytes", 64 * 1024 * 1024), "max_bytes", 2**40
+            ),
         }
-        return cls(canonical_json(normalized))
+        encoded = canonical_json(normalized)
+        if len(encoded.encode("utf-8")) > 8 * 1024 * 1024:
+            raise ValidationError("Plan exceeds 8 MiB configuration limit")
+        return cls(encoded)
 
     def to_dict(self) -> dict[str, Any]:
         """Return a mutable copy for serialization or editing."""

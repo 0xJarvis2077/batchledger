@@ -135,6 +135,27 @@ class ReplacementBudgetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidationError, "concat output"):
                 list(iter_transformed([{"v": "ab"}], plan))
 
+    def test_expression_temporary_budget_does_not_shrink_with_previous_rows(self):
+        plan = TransformPlan.from_dict(
+            {
+                "max_bytes": 20,
+                "operations": [
+                    {
+                        "op": "filter",
+                        "where": {
+                            "eq": [
+                                {"concat": [{"literal": "z" * 15}]},
+                                {"literal": "z" * 15},
+                            ]
+                        },
+                    }
+                ],
+            }
+        )
+        rows = [{"x": "a"}, {"x": "b"}]
+        self.assertEqual(transform_records(rows, plan).records, rows)
+        self.assertEqual(list(iter_transformed(rows, plan)), rows)
+
 
 class ParsedJsonBoundaryTests(unittest.TestCase):
     def execute(self, text, on_error="error", drop=False, stream=False):

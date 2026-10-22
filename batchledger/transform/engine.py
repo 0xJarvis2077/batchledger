@@ -49,15 +49,26 @@ def check_output(rows: Iterable[Row], plan: TransformPlan) -> list[Row]:
     return output
 
 
-def row_step(rows: Iterable[Row], operation: dict[str, Any]) -> Iterator[Row]:
+def row_step(
+    rows: Iterable[Row], operation: dict[str, Any], max_bytes: int | None = None
+) -> Iterator[Row]:
     """Wrap row-local failures with stable source location."""
+    used = 0
     for row in rows:
         try:
-            data = apply(row.data, operation)
+            operation_budget = max_bytes
+            # A text replacement is the final row value, so prior output consumes
+            # its budget. Expression strings are temporary (e.g. a filter can
+            # compare and discard them); their bound remains the full row budget.
+            if operation["op"] == "text" and operation_budget is not None:
+                operation_budget -= used
+            data = apply(row.data, operation, operation_budget)
         except ValidationError as exc:
             source = row.sources[0] if row.sources else "aggregate"
             raise ValidationError(f"Row {source}: {exc}") from exc
         if data is not None:
+            if max_bytes is not None:
+                used += len(canonical_json(data).encode("utf-8"))
             yield row.with_data(data)
 
 
@@ -73,7 +84,7 @@ def iter_transformed(records: Iterable[dict], plan: TransformPlan) -> Iterator[d
         for operation in operations:
             if current is None:
                 break
-            result = list(row_step([current], operation))
+            result = list(row_step([current], operation, max_bytes))
             if not result:
                 current = None
                 break
@@ -98,7 +109,7 @@ def transform_records(records: Iterable[dict], plan: TransformPlan) -> Transform
         transformed = (
             apply_batch(rows, operation)
             if operation["op"] in GLOBAL_NAMES
-            else row_step(rows, operation)
+            else row_step(rows, operation, plan.max_bytes)
         )
         rows = check_output(transformed, plan)
         current = receipt([row.data for row in rows])

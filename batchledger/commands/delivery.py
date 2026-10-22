@@ -4,33 +4,67 @@ import argparse
 from pathlib import Path
 
 from batchledger.delivery import (
-    BundleLimits, DiffLimits, ExportOptions, diff_datasets, export_dataset, verify_bundle,
+    BundleLimits,
+    DiffLimits,
+    ExportOptions,
+    diff_datasets,
+    export_dataset,
+    verify_bundle,
 )
 from batchledger.storage import Catalog
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:
-    export = subparsers.add_parser("export", help="create a deterministic no-overwrite delivery bundle")
+    export = subparsers.add_parser(
+        "export", help="create a deterministic no-overwrite delivery bundle"
+    )
     export.add_argument("reference")
     export.add_argument("destination", type=Path)
-    export.add_argument("--csv", action="store_true", help="include a CSV presentation beside canonical JSONL")
-    export.add_argument("--column", action="append", help="explicit CSV column order; repeat for each field")
-    export.add_argument("--allow-formulas", action="store_true", help="preserve formula-like strings in CSV; default escapes them")
+    export.add_argument(
+        "--csv",
+        action="store_true",
+        help="include a CSV presentation beside canonical JSONL",
+    )
+    export.add_argument(
+        "--column",
+        action="append",
+        help="explicit CSV column order; repeat for each field",
+    )
+    export.add_argument(
+        "--allow-formulas",
+        action="store_true",
+        help="preserve formula-like strings in CSV; default escapes them",
+    )
     export.set_defaults(handler=export_bundle)
 
-    verify = subparsers.add_parser("verify-bundle", help="verify a bundle without opening a workspace")
+    verify = subparsers.add_parser(
+        "verify-bundle", help="verify a bundle without opening a workspace"
+    )
     verify.add_argument("path", type=Path)
     verify.add_argument("--max-bytes", type=int, help="maximum ZIP file size")
-    verify.add_argument("--max-member-bytes", type=int, help="maximum expanded member size")
-    verify.add_argument("--max-expanded-bytes", type=int, help="maximum total expanded size")
-    verify.add_argument("--max-record-bytes", type=int, help="maximum canonical JSON record size")
+    verify.add_argument(
+        "--max-member-bytes", type=int, help="maximum expanded member size"
+    )
+    verify.add_argument(
+        "--max-expanded-bytes", type=int, help="maximum total expanded size"
+    )
+    verify.add_argument(
+        "--max-record-bytes", type=int, help="maximum canonical JSON record size"
+    )
     verify.add_argument("--max-rows", type=int, help="maximum data rows")
     verify.set_defaults(handler=check_bundle)
 
-    diff = subparsers.add_parser("diff", help="compare immutable snapshots using unique business keys")
+    diff = subparsers.add_parser(
+        "diff", help="compare immutable snapshots using unique business keys"
+    )
     diff.add_argument("left")
     diff.add_argument("right")
-    diff.add_argument("--key", action="append", required=True, help="literal key field; repeat for a composite key")
+    diff.add_argument(
+        "--key",
+        action="append",
+        required=True,
+        help="literal key field; repeat for a composite key",
+    )
     diff.add_argument("--sample-limit", type=int, default=20)
     diff.add_argument("--max-rows", type=int)
     diff.add_argument("--max-index-bytes", type=int)
@@ -55,12 +89,18 @@ def check_bundle(args: argparse.Namespace) -> dict:
         "max_record_bytes": args.max_record_bytes,
         "max_rows": args.max_rows,
     }
-    limits = BundleLimits(**{name: value for name, value in values.items() if value is not None})
+    limits = BundleLimits(
+        **{name: value for name, value in values.items() if value is not None}
+    )
     return verify_bundle(args.path, limits)
 
 
 def compare_versions(args: argparse.Namespace) -> dict:
     values = {"max_rows": args.max_rows, "max_index_bytes": args.max_index_bytes}
-    limits = DiffLimits(**{name: value for name, value in values.items() if value is not None})
+    limits = DiffLimits(
+        **{name: value for name, value in values.items() if value is not None}
+    )
     with Catalog(args.workspace) as catalog:
-        return diff_datasets(catalog, args.left, args.right, args.key, args.sample_limit, limits)
+        return diff_datasets(
+            catalog, args.left, args.right, args.key, args.sample_limit, limits
+        )

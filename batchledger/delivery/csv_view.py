@@ -24,13 +24,17 @@ def csv_cell(value: Any, formula_escape: bool = True) -> str:
         result = "true" if value else "false"
     else:
         result = canonical_json(value)
-    suspicious = result.startswith(("\t", "\r", "\n")) or result.lstrip().startswith(("=", "+", "-", "@"))
+    suspicious = result.startswith(("\t", "\r", "\n")) or result.lstrip().startswith(
+        ("=", "+", "-", "@")
+    )
     if formula_escape and isinstance(value, str) and suspicious:
         return "'" + result
     return result
 
 
-def csv_lines(records: Iterable[dict], columns: list[str], formula_escape: bool = True) -> Iterator[bytes]:
+def csv_lines(
+    records: Iterable[dict], columns: list[str], formula_escape: bool = True
+) -> Iterator[bytes]:
     """Yield UTF-8 CSV rows with fixed LF endings and header-first order."""
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
@@ -46,4 +50,6 @@ def csv_lines(records: Iterable[dict], columns: list[str], formula_escape: bool 
         unexpected = set(record) - set(columns)
         if unexpected:
             raise ValidationError("CSV columns do not cover every record field")
-        yield encoded_row([csv_cell(record.get(column), formula_escape) for column in columns])
+        yield encoded_row(
+            [csv_cell(record.get(column), formula_escape) for column in columns]
+        )

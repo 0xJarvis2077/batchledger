@@ -9,19 +9,25 @@ from batchledger.delivery.manifest import OPTIONAL_MEMBERS, REQUIRED_MEMBERS
 from batchledger.delivery.options import BundleLimits
 
 
-def inspect_members(archive: zipfile.ZipFile, limits: BundleLimits) -> dict[str, zipfile.ZipInfo]:
+def inspect_members(
+    archive: zipfile.ZipFile, limits: BundleLimits
+) -> dict[str, zipfile.ZipInfo]:
     """Reject dangerous metadata before opening any compressed member."""
     members: dict[str, zipfile.ZipInfo] = {}
     total = 0
     allowed = REQUIRED_MEMBERS | OPTIONAL_MEMBERS
     for info in archive.infolist():
         if info.filename not in allowed or info.orig_filename != info.filename:
-            raise IntegrityError("Bundle contains a non-allowlisted or unsafe member name")
+            raise IntegrityError(
+                "Bundle contains a non-allowlisted or unsafe member name"
+            )
         if info.filename in members:
             raise IntegrityError("Bundle contains duplicate member names")
         mode = info.external_attr >> 16
         if info.is_dir() or stat.S_IFMT(mode) not in (0, stat.S_IFREG):
-            raise IntegrityError("Bundle members must be regular files, not links or devices")
+            raise IntegrityError(
+                "Bundle members must be regular files, not links or devices"
+            )
         if info.flag_bits & 1:
             raise IntegrityError("Encrypted bundle members are unsupported")
         if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):

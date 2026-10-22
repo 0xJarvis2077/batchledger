@@ -27,18 +27,28 @@ def archive_bytes(extra=None, *, compression=zipfile.ZIP_STORED):
 class ZipSafetyTests(unittest.TestCase):
     def test_required_allowlist_accepts_stored_and_deflated(self):
         for compression in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-            with zipfile.ZipFile(io.BytesIO(archive_bytes(compression=compression))) as archive:
+            with zipfile.ZipFile(
+                io.BytesIO(archive_bytes(compression=compression))
+            ) as archive:
                 self.assertEqual(len(inspect_members(archive, BundleLimits())), 3)
 
     def test_path_traversal_absolute_and_backslash_names_rejected(self):
-        for name in ("../escape", "/absolute", "a/records.jsonl", "a\\records.jsonl", "records.jsonl\x00x"):
+        for name in (
+            "../escape",
+            "/absolute",
+            "a/records.jsonl",
+            "a\\records.jsonl",
+            "records.jsonl\x00x",
+        ):
             data = archive_bytes((name, b"x"))
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 with self.subTest(name=name), self.assertRaises(IntegrityError):
                     inspect_members(archive, BundleLimits())
 
     def test_duplicate_names_rejected(self):
-        with zipfile.ZipFile(io.BytesIO(archive_bytes(("records.jsonl", b"other")))) as archive:
+        with zipfile.ZipFile(
+            io.BytesIO(archive_bytes(("records.jsonl", b"other")))
+        ) as archive:
             with self.assertRaisesRegex(IntegrityError, "duplicate"):
                 inspect_members(archive, BundleLimits())
 
@@ -47,7 +57,9 @@ class ZipSafetyTests(unittest.TestCase):
             info = zipfile.ZipInfo("records.csv")
             info.create_system = 3
             info.external_attr = mode << 16
-            with zipfile.ZipFile(io.BytesIO(archive_bytes((info, b"target")))) as archive:
+            with zipfile.ZipFile(
+                io.BytesIO(archive_bytes((info, b"target")))
+            ) as archive:
                 with self.assertRaisesRegex(IntegrityError, "regular"):
                     inspect_members(archive, BundleLimits())
 
@@ -66,7 +78,9 @@ class ZipSafetyTests(unittest.TestCase):
                 inspect_members(archive, BundleLimits())
 
     def test_compression_bomb_ratio_rejected(self):
-        payload = archive_bytes(("records.csv", b"0" * 100000), compression=zipfile.ZIP_DEFLATED)
+        payload = archive_bytes(
+            ("records.csv", b"0" * 100000), compression=zipfile.ZIP_DEFLATED
+        )
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
             with self.assertRaisesRegex(IntegrityError, "ratio"):
                 inspect_members(archive, BundleLimits(max_compression_ratio=5))

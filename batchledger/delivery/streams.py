@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Iterator
 import hashlib
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 from batchledger.codec import canonical_json, parse_json
 from batchledger.errors import IntegrityError, ValidationError
@@ -31,7 +31,7 @@ def write_chunks(path: Path, chunks: Iterable[bytes], maximum: int) -> dict:
     return {"sha256": hasher.hexdigest(), "bytes": size}
 
 
-def read_jsonl(stream: BinaryIO, limits: BundleLimits) -> Iterator[dict]:
+def read_jsonl(stream: IO[bytes], limits: BundleLimits) -> Iterator[dict]:
     """Read canonical newline-terminated JSON objects with bounded line size."""
     count = 0
     while True:
@@ -49,9 +49,13 @@ def read_jsonl(stream: BinaryIO, limits: BundleLimits) -> Iterator[dict]:
             object_value(record)
             canonical = canonical_json(record).encode("utf-8") + b"\n"
         except (ValidationError, UnicodeError) as exc:
-            raise IntegrityError(f"Invalid bundle record at row {count + 1}: {exc}") from exc
+            raise IntegrityError(
+                f"Invalid bundle record at row {count + 1}: {exc}"
+            ) from exc
         if canonical != raw:
-            raise IntegrityError(f"Bundle record at row {count + 1} is not canonical JSON")
+            raise IntegrityError(
+                f"Bundle record at row {count + 1} is not canonical JSON"
+            )
         count += 1
         yield record
 

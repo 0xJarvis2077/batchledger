@@ -12,11 +12,23 @@ from batchledger.errors import IntegrityError, ValidationError
 
 class DeliveryStreamTests(unittest.TestCase):
     def test_canonical_jsonl_roundtrip(self):
-        self.assertEqual(list(read_jsonl(io.BytesIO(b'{"a":1}\n{}\n'), BundleLimits())), [{"a": 1}, {}])
+        self.assertEqual(
+            list(read_jsonl(io.BytesIO(b'{"a":1}\n{}\n'), BundleLimits())),
+            [{"a": 1}, {}],
+        )
 
     def test_invalid_record_shapes_and_encodings_rejected(self):
-        for data in (b"{}", b"{}\r\n", b"\n", b"[]\n", b'{"a":1,"a":2}\n',
-                     b'{"a":NaN}\n', b'{ "a": 1 }\n', b'"x"\n', b'\xff\n'):
+        for data in (
+            b"{}",
+            b"{}\r\n",
+            b"\n",
+            b"[]\n",
+            b'{"a":1,"a":2}\n',
+            b'{"a":NaN}\n',
+            b'{ "a": 1 }\n',
+            b'"x"\n',
+            b"\xff\n",
+        ):
             with self.subTest(data=data), self.assertRaises(IntegrityError):
                 list(read_jsonl(io.BytesIO(data), BundleLimits()))
 
@@ -24,17 +36,26 @@ class DeliveryStreamTests(unittest.TestCase):
         with self.assertRaises(IntegrityError):
             list(read_jsonl(io.BytesIO(b"{}\n{}\n"), BundleLimits(max_rows=1)))
         with self.assertRaises(IntegrityError):
-            list(read_jsonl(io.BytesIO(b'{"value":"long"}\n'), BundleLimits(max_record_bytes=4)))
-        self.assertEqual(list(read_jsonl(io.BytesIO(b"{}\n"), BundleLimits(max_record_bytes=2))), [{}])
+            list(
+                read_jsonl(
+                    io.BytesIO(b'{"value":"long"}\n'), BundleLimits(max_record_bytes=4)
+                )
+            )
+        self.assertEqual(
+            list(read_jsonl(io.BytesIO(b"{}\n"), BundleLimits(max_record_bytes=2))),
+            [{}],
+        )
 
     def test_byte_writes_hash_actual_content_and_close_source_on_limit(self):
         closed = []
+
         def chunks():
             try:
                 yield b"abc"
                 yield b"def"
             finally:
                 closed.append(True)
+
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "bytes"
             with self.assertRaises(ValidationError):

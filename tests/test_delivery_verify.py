@@ -7,7 +7,12 @@ import unittest
 import zipfile
 
 from batchledger.codec import canonical_json, parse_json
-from batchledger.delivery import BundleLimits, ExportOptions, export_dataset, verify_bundle
+from batchledger.delivery import (
+    BundleLimits,
+    ExportOptions,
+    export_dataset,
+    verify_bundle,
+)
 from batchledger.delivery.provenance import make_provenance
 from batchledger.errors import IntegrityError, NotFoundError
 from batchledger.storage import Catalog, Workspace
@@ -22,10 +27,14 @@ class VerificationTests(unittest.TestCase):
         Workspace.initialize(self.root / "workspace")
         with Catalog(self.root / "workspace") as catalog:
             parent = catalog.put("source", [{"id": 0}])
-            dataset = catalog.put("output", [{"id": 1, "value": "x"}], {"stage": "synthetic"}, parent.id)
+            dataset = catalog.put(
+                "output", [{"id": 1, "value": "x"}], {"stage": "synthetic"}, parent.id
+            )
             self.dataset_id = dataset.id
             self.path = self.root / "bundle.zip"
-            export_dataset(catalog, dataset.id, self.path, ExportOptions(include_csv=True))
+            export_dataset(
+                catalog, dataset.id, self.path, ExportOptions(include_csv=True)
+            )
         with zipfile.ZipFile(self.path) as archive:
             self.parts = {name: archive.read(name) for name in archive.namelist()}
 
@@ -42,10 +51,20 @@ class VerificationTests(unittest.TestCase):
         header["content_hash"] = hashlib.sha256(parts["records.jsonl"]).hexdigest()
         if row_count is not None:
             header["row_count"] = row_count
-        header["id"] = dataset_identity(header["name"], header["content_hash"], header["metadata"], header["parent_id"])
-        parts["provenance.json"] = (canonical_json(make_provenance(header)) + "\n").encode()
+        header["id"] = dataset_identity(
+            header["name"],
+            header["content_hash"],
+            header["metadata"],
+            header["parent_id"],
+        )
+        parts["provenance.json"] = (
+            canonical_json(make_provenance(header)) + "\n"
+        ).encode()
         for name in manifest["files"]:
-            manifest["files"][name] = {"sha256": hashlib.sha256(parts[name]).hexdigest(), "bytes": len(parts[name])}
+            manifest["files"][name] = {
+                "sha256": hashlib.sha256(parts[name]).hexdigest(),
+                "bytes": len(parts[name]),
+            }
         parts["manifest.json"] = (canonical_json(manifest) + "\n").encode()
         return parts
 
@@ -75,7 +94,7 @@ class VerificationTests(unittest.TestCase):
 
     def test_nonobject_record_fails_even_if_claims_are_recomputed(self):
         parts = dict(self.parts)
-        parts["records.jsonl"] = b'[1,2]\n'
+        parts["records.jsonl"] = b"[1,2]\n"
         with self.assertRaisesRegex(IntegrityError, "record"):
             verify_bundle(self.rewrite(self.refresh(parts)))
 
@@ -100,21 +119,27 @@ class VerificationTests(unittest.TestCase):
             verify_bundle(self.rewrite(parts))
 
     def test_manifest_duplicate_keys_and_noncanonical_documents_fail(self):
-        for manifest in (b'{"version":1,"version":1}\n', b'{}', b'[]\n', b'\xff\n'):
+        for manifest in (b'{"version":1,"version":1}\n', b"{}", b"[]\n", b"\xff\n"):
             parts = {**self.parts, "manifest.json": manifest}
             with self.assertRaises(IntegrityError):
                 verify_bundle(self.rewrite(parts))
 
     def test_missing_extra_and_undeclared_csv_members_fail(self):
-        for parts in ({key: val for key, val in self.parts.items() if key != "provenance.json"},
-                      {**self.parts, "extra": b"x"}):
+        for parts in (
+            {key: val for key, val in self.parts.items() if key != "provenance.json"},
+            {**self.parts, "extra": b"x"},
+        ):
             with self.assertRaises(IntegrityError):
                 verify_bundle(self.rewrite(parts))
 
     def test_limits_apply_before_large_member_read(self):
-        for limits in (BundleLimits(max_archive_bytes=10), BundleLimits(max_member_bytes=10),
-                       BundleLimits(max_total_bytes=10), BundleLimits(max_manifest_bytes=10),
-                       BundleLimits(max_record_bytes=3)):
+        for limits in (
+            BundleLimits(max_archive_bytes=10),
+            BundleLimits(max_member_bytes=10),
+            BundleLimits(max_total_bytes=10),
+            BundleLimits(max_manifest_bytes=10),
+            BundleLimits(max_record_bytes=3),
+        ):
             with self.subTest(limits=limits), self.assertRaises(IntegrityError):
                 verify_bundle(self.path, limits)
 

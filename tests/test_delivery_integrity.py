@@ -8,7 +8,12 @@ from unittest.mock import patch
 import zipfile
 
 from batchledger.codec import canonical_json, parse_json
-from batchledger.delivery import ExportOptions, export_dataset, verify_bundle, diff_datasets
+from batchledger.delivery import (
+    ExportOptions,
+    export_dataset,
+    verify_bundle,
+    diff_datasets,
+)
 from batchledger.delivery.diff_index import DiffIndex, DiffLimits
 from batchledger.errors import IntegrityError
 from batchledger.storage import Catalog, Workspace
@@ -25,7 +30,10 @@ class DeliveryIntegrityTests(unittest.TestCase):
         self.dataset = self.catalog.put("source", [{"id": 1, "v": "original"}])
 
     def test_corrupted_record_digest_blocks_export_and_diff(self):
-        self.catalog.database.connection.execute("UPDATE records SET digest=? WHERE dataset_id=?", ("0" * 64, self.dataset.id))
+        self.catalog.database.connection.execute(
+            "UPDATE records SET digest=? WHERE dataset_id=?",
+            ("0" * 64, self.dataset.id),
+        )
         path = self.root / "bad.zip"
         with self.assertRaises(IntegrityError):
             export_dataset(self.catalog, self.dataset.id, path)
@@ -35,8 +43,10 @@ class DeliveryIntegrityTests(unittest.TestCase):
 
     def test_changed_stream_after_preflight_is_detected(self):
         path = self.root / "bad.zip"
+
         def modified_records(*args):
             yield {"id": 1, "v": "changed"}
+
         with patch.object(self.catalog, "records", side_effect=modified_records):
             with self.assertRaises(IntegrityError):
                 export_dataset(self.catalog, self.dataset.id, path)
@@ -62,7 +72,10 @@ class DeliveryIntegrityTests(unittest.TestCase):
         original = self.root / "original.zip"
         export_dataset(self.catalog, self.dataset.id, original)
         modified = self.root / "modified.zip"
-        with zipfile.ZipFile(original) as source, zipfile.ZipFile(modified, "w") as target:
+        with (
+            zipfile.ZipFile(original) as source,
+            zipfile.ZipFile(modified, "w") as target,
+        ):
             for name in source.namelist():
                 target.writestr(name, source.read(name))
             target.writestr("records.csv", b"id,v\n1,original\n")
@@ -72,7 +85,9 @@ class DeliveryIntegrityTests(unittest.TestCase):
     def test_declared_formula_policy_is_semantically_verified(self):
         dataset = self.catalog.put("formula", [{"id": 1, "v": "=1+1"}])
         original = self.root / "original.zip"
-        export_dataset(self.catalog, dataset.id, original, ExportOptions(include_csv=True))
+        export_dataset(
+            self.catalog, dataset.id, original, ExportOptions(include_csv=True)
+        )
         modified = self.root / "modified.zip"
         with zipfile.ZipFile(original) as archive:
             parts = {name: archive.read(name) for name in archive.namelist()}
@@ -98,4 +113,6 @@ class DeliveryIntegrityTests(unittest.TestCase):
         export_dataset(self.catalog, self.dataset.id, path)
         self.assertNotIn(str(self.root).encode(), path.read_bytes())
         result = verify_bundle(path)
-        self.assertEqual(result["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(
+            result["sha256"], hashlib.sha256(path.read_bytes()).hexdigest()
+        )

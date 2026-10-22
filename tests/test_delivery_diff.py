@@ -29,7 +29,9 @@ class DatasetDiffTests(unittest.TestCase):
             [{"id": 1, "v": "old"}, {"id": 2}, {"id": 3, "v": 2}],
             [{"id": 1, "v": "new"}, {"id": 3, "v": 2}, {"id": 4}],
         )
-        self.assertEqual(result["counts"], {"added": 1, "removed": 1, "changed": 1, "unchanged": 1})
+        self.assertEqual(
+            result["counts"], {"added": 1, "removed": 1, "changed": 1, "unchanged": 1}
+        )
         self.assertEqual(result["samples"]["changed"][0]["changed_fields"], ["v"])
         self.assertEqual(result["samples"]["added"][0]["before"], None)
         self.assertEqual(result["samples"]["removed"][0]["after"], None)
@@ -37,7 +39,10 @@ class DatasetDiffTests(unittest.TestCase):
     def test_composite_keys_and_literal_dots(self):
         result = self.compare(
             [{"id": 1, "region.code": "x", "v": 1}],
-            [{"id": 1, "region.code": "x", "v": 2}, {"id": 1, "region.code": "y", "v": 3}],
+            [
+                {"id": 1, "region.code": "x", "v": 2},
+                {"id": 1, "region.code": "y", "v": 3},
+            ],
             keys=["id", "region.code"],
         )
         self.assertEqual(result["counts"]["changed"], 1)
@@ -54,10 +59,16 @@ class DatasetDiffTests(unittest.TestCase):
         self.assertEqual(result["counts"]["unchanged"], 1)
 
     def test_missing_and_duplicate_keys_fail_both_sides(self):
-        for before, after in (([{}], []), ([], [{}]),
-                              ([{"id": 1}, {"id": 1}], []),
-                              ([], [{"id": 1}, {"id": 1}])):
-            with self.subTest(before=before, after=after), self.assertRaises(ValidationError):
+        for before, after in (
+            ([{}], []),
+            ([], [{}]),
+            ([{"id": 1}, {"id": 1}], []),
+            ([], [{"id": 1}, {"id": 1}]),
+        ):
+            with (
+                self.subTest(before=before, after=after),
+                self.assertRaises(ValidationError),
+            ):
                 self.compare(before, after)
 
     def test_sample_count_and_byte_limits_do_not_change_totals(self):
@@ -65,13 +76,17 @@ class DatasetDiffTests(unittest.TestCase):
         self.assertEqual(result["counts"]["added"], 10)
         self.assertEqual(len(result["samples"]["added"]), 2)
         self.assertEqual(result["omitted_samples"]["added"], 8)
-        result = self.compare([], [{"id": 1, "long": "x" * 100}], limits=DiffLimits(max_sample_bytes=10))
+        result = self.compare(
+            [], [{"id": 1, "long": "x" * 100}], limits=DiffLimits(max_sample_bytes=10)
+        )
         self.assertEqual(result["counts"]["added"], 1)
         self.assertEqual(result["samples"]["added"], [])
 
     def test_samples_are_sorted_independently_of_input_order(self):
         result = self.compare([], [{"id": "z"}, {"id": "a"}, {"id": "m"}])
-        self.assertEqual([x["key"] for x in result["samples"]["added"]], [["a"], ["m"], ["z"]])
+        self.assertEqual(
+            [x["key"] for x in result["samples"]["added"]], [["a"], ["m"], ["z"]]
+        )
 
     def test_zero_sample_limit_supports_counts_only(self):
         result = self.compare([], [{"id": 1}], sample_limit=0)
@@ -79,8 +94,12 @@ class DatasetDiffTests(unittest.TestCase):
         self.assertEqual(result["samples"]["added"], [])
 
     def test_hard_row_key_record_and_index_limits_fail(self):
-        for limits in (DiffLimits(max_rows=1), DiffLimits(max_key_bytes=2),
-                       DiffLimits(max_record_bytes=5), DiffLimits(max_index_bytes=5)):
+        for limits in (
+            DiffLimits(max_rows=1),
+            DiffLimits(max_key_bytes=2),
+            DiffLimits(max_record_bytes=5),
+            DiffLimits(max_index_bytes=5),
+        ):
             with self.subTest(limits=limits), self.assertRaises(ValidationError):
                 self.compare([{"id": "a"}, {"id": "b"}], [], limits=limits)
 
@@ -109,5 +128,9 @@ class DatasetDiffTests(unittest.TestCase):
         self.assertEqual(result["counts"]["unchanged"], 1)
 
     def test_field_changes_distinguish_missing_null_and_type(self):
-        self.assertEqual(changed_fields({"a": None, "b": 1}, {"b": True, "c": None}), ["a", "b", "c"])
-        self.assertEqual(changed_fields({"a": {"x": 1, "y": 2}}, {"a": {"y": 2, "x": 1}}), [])
+        self.assertEqual(
+            changed_fields({"a": None, "b": 1}, {"b": True, "c": None}), ["a", "b", "c"]
+        )
+        self.assertEqual(
+            changed_fields({"a": {"x": 1, "y": 2}}, {"a": {"y": 2, "x": 1}}), []
+        )

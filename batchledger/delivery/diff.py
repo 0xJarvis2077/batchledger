@@ -18,7 +18,9 @@ QUERIES = {
 }
 
 
-def _load(catalog: Catalog, dataset: Dataset, index: DiffIndex, side: str, keys: list[str]) -> None:
+def _load(
+    catalog: Catalog, dataset: Dataset, index: DiffIndex, side: str, keys: list[str]
+) -> None:
     catalog.datasets.verify(dataset.id)
     hasher = hashlib.sha256()
     count = 0
@@ -29,33 +31,52 @@ def _load(catalog: Catalog, dataset: Dataset, index: DiffIndex, side: str, keys:
             hasher.update(canonical_json(record).encode("utf-8") + b"\n")
             count += 1
     finally:
-        source.close()
+        close = getattr(source, "close", None)
+        if close is not None:
+            close()
     if count != dataset.row_count or hasher.hexdigest() != dataset.content_hash:
-        raise IntegrityError("Dataset changed or failed integrity checks while indexing")
+        raise IntegrityError(
+            "Dataset changed or failed integrity checks while indexing"
+        )
 
 
 def changed_fields(before: dict, after: dict) -> list[str]:
     """Distinguish absent fields, null and typed JSON values."""
-    return sorted(field for field in set(before) | set(after)
-                  if field not in before or field not in after
-                  or canonical_json(before[field]) != canonical_json(after[field]))
+    return sorted(
+        field
+        for field in set(before) | set(after)
+        if field not in before
+        or field not in after
+        or canonical_json(before[field]) != canonical_json(after[field])
+    )
 
 
-def diff_datasets(catalog: Catalog, left: str, right: str, keys: list[str],
-                  sample_limit: int = 20, limits: DiffLimits | None = None,
-                  *, temporary_directory: Path | None = None) -> dict:
+def diff_datasets(
+    catalog: Catalog,
+    left: str,
+    right: str,
+    keys: list[str],
+    sample_limit: int = 20,
+    limits: DiffLimits | None = None,
+    *,
+    temporary_directory: Path | None = None,
+) -> dict:
     """Compute exact counts and lexically ordered canonical-key samples.
 
     Both datasets are pinned before iteration. Missing or duplicate keys fail the
     whole operation because silently choosing a duplicate would make diffs depend
     on input ordering. Each side's JSON records remain in temporary SQLite tables.
     """
-    if not isinstance(keys, list) or not keys or any(not isinstance(key, str) or not key for key in keys):
+    if (
+        not isinstance(keys, list)
+        or not keys
+        or any(not isinstance(key, str) or not key for key in keys)
+    ):
         raise ValidationError("Diff keys must be a nonempty list of field names")
     if len(keys) != len(set(keys)) or len(keys) > 128:
         raise ValidationError("Diff keys must be unique and contain at most 128 fields")
     integer(sample_limit, "sample_limit", 0, 1000)
-    limits = limits or DiffLimits()
+    limits = DiffLimits() if limits is None else limits
     if not isinstance(limits, DiffLimits):
         raise ValidationError("limits must be a DiffLimits instance")
     left_dataset = catalog.resolve(left)
@@ -70,13 +91,21 @@ def diff_datasets(catalog: Catalog, left: str, right: str, keys: list[str],
         if connection is None:
             raise RuntimeError("Diff index was not opened")
         for category, query in QUERIES.items():
-            counts[category] = connection.execute(f"SELECT COUNT(*) FROM ({query})").fetchone()[0]
+            counts[category] = connection.execute(
+                f"SELECT COUNT(*) FROM ({query})"
+            ).fetchone()[0]
             selected: list[dict] = []
-            for key, before, after in connection.execute(query + " ORDER BY 1 LIMIT ?", (sample_limit,)):
+            for key, before, after in connection.execute(
+                query + " ORDER BY 1 LIMIT ?", (sample_limit,)
+            ):
                 old = parse_json(before) if before is not None else None
                 new = parse_json(after) if after is not None else None
                 item = {"key": parse_json(key), "before": old, "after": new}
                 if category == "changed":
+                    if not isinstance(old, dict) or not isinstance(new, dict):
+                        raise IntegrityError(
+                            "Comparison index contains a non-object record"
+                        )
                     item["changed_fields"] = changed_fields(old, new)
                 size = len(canonical_json(item).encode("utf-8"))
                 if sample_bytes + size > limits.max_sample_bytes:
@@ -85,9 +114,17 @@ def diff_datasets(catalog: Catalog, left: str, right: str, keys: list[str],
                 sample_bytes += size
             samples[category] = selected
     return {
-        "version": 1, "left_id": left_dataset.id, "right_id": right_dataset.id,
-        "keys": list(keys), "counts": counts, "samples": samples,
-        "sample_limit": sample_limit, "sample_bytes": sample_bytes,
-        "omitted_samples": {category: count - len(samples[category]) for category, count in counts.items()},
+        "version": 1,
+        "left_id": left_dataset.id,
+        "right_id": right_dataset.id,
+        "keys": list(keys),
+        "counts": counts,
+        "samples": samples,
+        "sample_limit": sample_limit,
+        "sample_bytes": sample_bytes,
+        "omitted_samples": {
+            category: count - len(samples[category])
+            for category, count in counts.items()
+        },
         "sample_order": "canonical-key-lexicographic",
     }

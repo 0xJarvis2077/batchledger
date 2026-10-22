@@ -41,14 +41,20 @@ class DiffIndex:
             raise RuntimeError("DiffIndex is already open")
         self.bytes = 0
         self.rows = {"left_rows": 0, "right_rows": 0}
-        self._temporary = tempfile.TemporaryDirectory(prefix="batchledger-diff-", dir=self.directory)
+        self._temporary = tempfile.TemporaryDirectory(
+            prefix="batchledger-diff-", dir=self.directory
+        )
         try:
-            self.connection = sqlite3.connect(Path(self._temporary.name) / "index.sqlite")
+            self.connection = sqlite3.connect(
+                Path(self._temporary.name) / "index.sqlite"
+            )
             self.connection.execute("PRAGMA journal_mode=OFF")
             self.connection.execute("PRAGMA synchronous=OFF")
             self.connection.execute("PRAGMA cache_size=-2048")
             for table in ("left_rows", "right_rows"):
-                self.connection.execute(f"CREATE TABLE {table}(key TEXT PRIMARY KEY, payload TEXT NOT NULL) WITHOUT ROWID")
+                self.connection.execute(
+                    f"CREATE TABLE {table}(key TEXT PRIMARY KEY, payload TEXT NOT NULL) WITHOUT ROWID"
+                )
         except BaseException:
             self.close()
             raise
@@ -64,7 +70,9 @@ class DiffIndex:
             raise ValidationError("Diff row limit exceeded")
         object_value(record)
         if any(field not in record for field in keys):
-            raise ValidationError(f"Diff key is missing from {side} row {self.rows[side] + 1}")
+            raise ValidationError(
+                f"Diff key is missing from {side} row {self.rows[side] + 1}"
+            )
         key = canonical_json([record[field] for field in keys])
         payload = canonical_json(record)
         key_bytes = len(key.encode("utf-8"))
@@ -76,9 +84,13 @@ class DiffIndex:
         if self.bytes + key_bytes + payload_bytes > self.limits.max_index_bytes:
             raise ValidationError("Diff logical index byte limit exceeded")
         try:
-            self.connection.execute(f"INSERT INTO {side}(key,payload) VALUES(?,?)", (key, payload))
+            self.connection.execute(
+                f"INSERT INTO {side}(key,payload) VALUES(?,?)", (key, payload)
+            )
         except sqlite3.IntegrityError as exc:
-            raise ValidationError(f"Duplicate comparison key in {side} at row {self.rows[side] + 1}") from exc
+            raise ValidationError(
+                f"Duplicate comparison key in {side} at row {self.rows[side] + 1}"
+            ) from exc
         self.rows[side] += 1
         self.bytes += key_bytes + payload_bytes
 

@@ -11,7 +11,9 @@ from batchledger.delivery.options import BundleLimits
 
 REQUIRED_MEMBERS = frozenset({"manifest.json", "records.jsonl", "provenance.json"})
 OPTIONAL_MEMBERS = frozenset({"records.csv"})
-DATASET_KEYS = frozenset({"id", "name", "created_at", "row_count", "content_hash", "metadata", "parent_id"})
+DATASET_KEYS = frozenset(
+    {"id", "name", "created_at", "row_count", "content_hash", "metadata", "parent_id"}
+)
 
 
 def exact_keys(value: Any, keys: set[str] | frozenset[str], label: str) -> dict:
@@ -39,9 +41,13 @@ def validate_dataset(value: Any, limits: BundleLimits) -> dict:
         parsed = datetime.fromisoformat(created.replace("Z", "+00:00"))
         if parsed.utcoffset() is None:
             raise IntegrityError("created_at requires a timezone")
-        expected = dataset_identity(data["name"], data["content_hash"], data["metadata"], data["parent_id"])
+        expected = dataset_identity(
+            data["name"], data["content_hash"], data["metadata"], data["parent_id"]
+        )
         if expected != data["id"]:
-            raise IntegrityError("Dataset identity does not match name/content/metadata/parent")
+            raise IntegrityError(
+                "Dataset identity does not match name/content/metadata/parent"
+            )
         encoded = canonical_json(data)
         if len(encoded.encode("utf-8")) > limits.max_manifest_bytes:
             raise IntegrityError("Dataset header exceeds metadata byte limit")
@@ -70,8 +76,14 @@ def validate_export(value: Any, limits: BundleLimits) -> dict:
 def validate_manifest(value: Any, limits: BundleLimits | None = None) -> dict:
     """Reject unknown/missing members and recompute the embedded dataset identity."""
     limits = limits or BundleLimits()
-    data = exact_keys(value, {"format", "version", "dataset", "files", "export"}, "manifest")
-    if data["format"] != "batchledger.bundle" or type(data["version"]) is not int or data["version"] != 1:
+    data = exact_keys(
+        value, {"format", "version", "dataset", "files", "export"}, "manifest"
+    )
+    if (
+        data["format"] != "batchledger.bundle"
+        or type(data["version"]) is not int
+        or data["version"] != 1
+    ):
         raise IntegrityError("Unsupported bundle format or version")
     dataset = validate_dataset(data["dataset"], limits)
     options = validate_export(data["export"], limits)
@@ -98,8 +110,16 @@ def validate_manifest(value: Any, limits: BundleLimits | None = None) -> dict:
         raise IntegrityError("Manifest is not finite JSON") from exc
 
 
-def make_manifest(dataset: dict, files: dict, options: dict, limits: BundleLimits) -> dict:
-    return validate_manifest({
-        "format": "batchledger.bundle", "version": 1,
-        "dataset": dataset, "files": files, "export": options,
-    }, limits)
+def make_manifest(
+    dataset: dict, files: dict, options: dict, limits: BundleLimits
+) -> dict:
+    return validate_manifest(
+        {
+            "format": "batchledger.bundle",
+            "version": 1,
+            "dataset": dataset,
+            "files": files,
+            "export": options,
+        },
+        limits,
+    )

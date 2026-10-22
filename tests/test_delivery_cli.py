@@ -34,7 +34,9 @@ class DeliveryCommandTests(unittest.TestCase):
         path = self.root / "delivery.zip"
         exported = self.run_command("export", self.second.id, str(path), "--csv")
         verified = self.run_command("verify-bundle", str(path))
-        compared = self.run_command("diff", self.first.id, self.second.id, "--key", "id")
+        compared = self.run_command(
+            "diff", self.first.id, self.second.id, "--key", "id"
+        )
         self.assertEqual(exported["sha256"], verified["sha256"])
         self.assertEqual(verified["rows"], 2)
         self.assertEqual(compared["counts"]["added"], 1)
@@ -43,13 +45,25 @@ class DeliveryCommandTests(unittest.TestCase):
     def test_verify_does_not_open_workspace(self):
         path = self.root / "delivery.zip"
         self.run_command("export", self.first.id, str(path))
-        result = self.run_command("--workspace", str(self.root / "missing"), "verify-bundle", str(path))
+        result = self.run_command(
+            "--workspace", str(self.root / "missing"), "verify-bundle", str(path)
+        )
         self.assertTrue(result["verified"])
         self.assertFalse((self.root / "missing").exists())
 
     def test_explicit_columns_and_formula_policy(self):
         path = self.root / "presentation.zip"
-        self.run_command("export", self.first.id, str(path), "--csv", "--column", "value", "--column", "id", "--allow-formulas")
+        self.run_command(
+            "export",
+            self.first.id,
+            str(path),
+            "--csv",
+            "--column",
+            "value",
+            "--column",
+            "id",
+            "--allow-formulas",
+        )
         self.assertTrue(self.run_command("verify-bundle", str(path))["verified"])
 
     def test_no_overwrite_and_invalid_option_errors_propagate(self):
@@ -58,7 +72,9 @@ class DeliveryCommandTests(unittest.TestCase):
         with self.assertRaises(ConflictError):
             self.run_command("export", self.first.id, str(path))
         with self.assertRaises(ValidationError):
-            self.run_command("export", self.first.id, str(self.root / "bad.zip"), "--column", "id")
+            self.run_command(
+                "export", self.first.id, str(self.root / "bad.zip"), "--column", "id"
+            )
 
     def test_verify_limits_are_exposed(self):
         path = self.root / "bundle.zip"
@@ -69,10 +85,20 @@ class DeliveryCommandTests(unittest.TestCase):
             self.run_command("verify-bundle", str(path), "--max-rows", "0")
 
     def test_diff_counts_only_and_resource_limits(self):
-        result = self.run_command("diff", self.first.id, self.second.id, "--key", "id", "--sample-limit", "0")
+        result = self.run_command(
+            "diff", self.first.id, self.second.id, "--key", "id", "--sample-limit", "0"
+        )
         self.assertEqual(result["samples"]["added"], [])
         with self.assertRaises(ValidationError):
-            self.run_command("diff", self.first.id, self.second.id, "--key", "id", "--max-index-bytes", "1")
+            self.run_command(
+                "diff",
+                self.first.id,
+                self.second.id,
+                "--key",
+                "id",
+                "--max-index-bytes",
+                "1",
+            )
 
     def test_diff_requires_a_key_and_help_describes_formula_policy(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

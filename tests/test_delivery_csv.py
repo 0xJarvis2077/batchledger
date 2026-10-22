@@ -10,9 +10,16 @@ from batchledger.errors import ValidationError
 
 class CSVViewTests(unittest.TestCase):
     def test_scalar_and_nested_encodings(self):
-        examples = [(None, ""), (True, "true"), (False, "false"), (2, "2"),
-                    (-2, "-2"), (1.5, "1.5"), ([1, 2], "[1,2]"),
-                    ({"b": 2, "a": 1}, '{"a":1,"b":2}')]
+        examples = [
+            (None, ""),
+            (True, "true"),
+            (False, "false"),
+            (2, "2"),
+            (-2, "-2"),
+            (1.5, "1.5"),
+            ([1, 2], "[1,2]"),
+            ({"b": 2, "a": 1}, '{"a":1,"b":2}'),
+        ]
         for value, expected in examples:
             self.assertEqual(csv_cell(value), expected)
 
@@ -27,7 +34,9 @@ class CSVViewTests(unittest.TestCase):
         rows = [{"name": '日本,"quoted"', "value": "line1\nline2"}]
         data = b"".join(csv_lines(rows, ["name", "value"]))
         decoded = list(csv.reader(io.StringIO(data.decode("utf-8"), newline="")))
-        self.assertEqual(decoded, [["name", "value"], ['日本,"quoted"', "line1\nline2"]])
+        self.assertEqual(
+            decoded, [["name", "value"], ['日本,"quoted"', "line1\nline2"]]
+        )
         self.assertNotIn(b"\r\n", data)
 
     def test_csv_header_is_formula_escaped_as_well(self):

@@ -2,5 +2,7 @@
 
 from batchledger.pipeline.plan import PipelinePlan, Step
 from batchledger.pipeline.retry import RetryPolicy
+from batchledger.pipeline.queue import JobQueue
+from batchledger.pipeline.models import Event, Job, Lease
 
-__all__ = ["PipelinePlan", "Step", "RetryPolicy"]
+__all__ = ["PipelinePlan", "Step", "RetryPolicy", "JobQueue", "Job", "Lease", "Event"]

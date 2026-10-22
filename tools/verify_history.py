@@ -122,7 +122,7 @@ def run(arguments: list[str], directory: Path) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         encoding="utf-8",
-        timeout=180,
+        timeout=600,
     )
 
 

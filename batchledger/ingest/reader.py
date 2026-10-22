@@ -1,6 +1,6 @@
 """Public path-based dispatch; adapters own parsing and this layer owns handles."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 from batchledger.ingest.csv_reader import csv_records
@@ -12,7 +12,9 @@ from batchledger.ingest.streams import text_stream
 from batchledger.ingest.zip_reader import zip_records
 
 
-def read_records(path: Path, options: ReadOptions | None = None) -> Iterator[dict]:
+def read_records(
+    path: Path, options: ReadOptions | None = None
+) -> Generator[dict, None, None]:
     """Lazily read records; close the generator when stopping before exhaustion.
 
     The iterator owns its file. Use ``contextlib.closing`` when a consumer may

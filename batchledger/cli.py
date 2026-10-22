@@ -6,7 +6,7 @@ import sys
 
 from batchledger import __version__
 from batchledger.codec import canonical_json
-from batchledger.commands import storage
+from batchledger.commands import intake, storage
 from batchledger.errors import BatchLedgerError
 
 EXIT_CODES = {
@@ -29,6 +29,7 @@ def parser() -> argparse.ArgumentParser:
     )
     subparsers = result.add_subparsers(dest="command", required=True)
     storage.register(subparsers)
+    intake.register(subparsers)
     return result
 
 

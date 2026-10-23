@@ -143,6 +143,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `job-events ID [--after ID] [--limit N]`、`checkpoints ID` | 查看状态事件与已完成步骤 |
 | `cancel ID`、`retry ID` | 取消任务，或明确重试 dead 任务 |
 | `export REF DESTINATION [--csv] [--column FIELD] [--allow-formulas]` | 发布不覆盖的确定性交付 ZIP |
+| `export-jsonl REF DESTINATION [--max-bytes N] [--max-record-bytes N] [--max-rows N]` | 原子导出完整规范 JSONL，保留行序与类型，拒绝覆盖 |
 | `verify-bundle PATH [--sha256 HASH] [--max-bytes N] [--max-member-bytes N] [--max-expanded-bytes N] [--max-record-bytes N] [--max-rows N]` | 独立校验交付包，可核对另存的归档摘要并调整预算 |
 | `diff LEFT RIGHT --key FIELD [--sample-limit N] [--max-rows N] [--max-index-bytes N]` | 以唯一业务键比较；复合键重复 --key |
 

@@ -3,8 +3,7 @@
 import argparse
 from pathlib import Path
 
-from batchledger.codec import parse_json
-from batchledger.errors import ValidationError
+from batchledger.input_files import read_json_file
 from batchledger.quality import QualitySpec
 from batchledger.services.quality import (
     load_quality_report,
@@ -42,11 +41,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
 
 def _load_spec(path: Path) -> QualitySpec:
-    with path.open("rb") as stream:
-        raw = stream.read(1048576 + 1)
-    if len(raw) > 1048576:
-        raise ValidationError("quality specification exceeds 1 MiB")
-    return QualitySpec.from_dict(parse_json(raw.decode("utf-8")))
+    return QualitySpec.from_dict(
+        read_json_file(path, 1048576, "quality specification exceeds 1 MiB")
+    )
 
 
 def check_quality(args: argparse.Namespace) -> dict:

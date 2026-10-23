@@ -3,8 +3,9 @@
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from batchledger.codec import canonical_json, parse_json
+from batchledger.codec import canonical_json
 from batchledger.errors import ValidationError
+from batchledger.input_files import read_json_file
 from batchledger.storage.identifiers import integer
 
 
@@ -36,9 +37,9 @@ class WorkspaceConfig:
 
     @classmethod
     def load(cls, path: Path) -> "WorkspaceConfig":
-        if path.stat().st_size > 65536:
-            raise ValidationError("workspace configuration exceeds 64 KiB")
-        return cls.from_dict(parse_json(path.read_text(encoding="utf-8")))
+        return cls.from_dict(
+            read_json_file(path, 65536, "workspace configuration exceeds 64 KiB")
+        )
 
     def to_json(self) -> str:
         return canonical_json(asdict(self)) + "\n"

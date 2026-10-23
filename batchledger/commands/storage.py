@@ -3,8 +3,8 @@
 import argparse
 from pathlib import Path
 
-from batchledger.codec import parse_json
 from batchledger.errors import ValidationError
+from batchledger.input_files import read_json_file
 from batchledger.services.backup import verify_backup
 from batchledger.storage.backup import backup_catalog, restore_workspace
 from batchledger.storage.catalog import Catalog
@@ -86,11 +86,11 @@ def initialize(args: argparse.Namespace) -> dict:
 
 
 def store_records(args: argparse.Namespace) -> dict:
-    if args.input.stat().st_size > 16 * 1024 * 1024:
-        raise ValidationError(
-            "store accepts at most 16 MiB; use ingest for larger sources"
-        )
-    values = parse_json(args.input.read_text(encoding="utf-8"))
+    values = read_json_file(
+        args.input,
+        16 * 1024 * 1024,
+        "store accepts at most 16 MiB; use ingest for larger sources",
+    )
     if not isinstance(values, list):
         raise ValidationError("store input must be a JSON array of records")
     with Catalog(args.workspace) as catalog:

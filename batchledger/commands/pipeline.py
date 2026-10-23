@@ -3,8 +3,7 @@
 import argparse
 from pathlib import Path
 
-from batchledger.codec import parse_json
-from batchledger.errors import ValidationError
+from batchledger.input_files import read_json_file
 from batchledger.pipeline import JobQueue, PipelinePlan, RetryPolicy, Runner
 from batchledger.pipeline.inspection import queue_status
 from batchledger.pipeline.validation import positive_integer
@@ -69,12 +68,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 def _prepare_file(
     catalog: Catalog, path: Path, *, expected_plan_hash: str | None = None
 ) -> PipelinePlan:
-    maximum = 8 * 1048576
-    with path.open("rb") as stream:
-        raw = stream.read(maximum + 1)
-    if len(raw) > maximum:
-        raise ValidationError("pipeline file exceeds 8 MiB")
-    definition = parse_json(raw.decode("utf-8"))
+    definition = read_json_file(path, 8 * 1048576, "pipeline file exceeds 8 MiB")
     return prepare_plan(
         catalog,
         definition,

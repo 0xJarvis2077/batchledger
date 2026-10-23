@@ -3,8 +3,7 @@
 import argparse
 from pathlib import Path
 
-from batchledger.codec import parse_json
-from batchledger.errors import ValidationError
+from batchledger.input_files import read_json_file
 from batchledger.services.transform import replay_transform, run_transform
 from batchledger.storage.catalog import Catalog
 from batchledger.transform import TransformPlan
@@ -26,9 +25,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 
 
 def apply_transform(args: argparse.Namespace) -> dict:
-    if args.plan.stat().st_size > 8 * 1048576:
-        raise ValidationError("transform plan exceeds 8 MiB")
-    plan = TransformPlan.from_dict(parse_json(args.plan.read_text(encoding="utf-8")))
+    plan = TransformPlan.from_dict(
+        read_json_file(args.plan, 8 * 1048576, "transform plan exceeds 8 MiB")
+    )
     with Catalog(args.workspace) as catalog:
         return run_transform(catalog, args.reference, args.name, plan)
 

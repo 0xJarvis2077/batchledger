@@ -67,6 +67,12 @@ worker 在步骤之间心跳，单个同步步骤必须在 lease-seconds 内完�
 才使用 `retry ID` 明确重试 dead 任务；成功检查点会保留。cancelled / succeeded
 任务不能隐式重启，重新执行需新请求 key。
 
+可先运行 `recover-jobs --limit 100` 单独处理到期租约，而不启动处理器或读取任务源文件。
+返回的 recovered 是已处理租约数，包含回到 pending 和耗尽预算转为 dead 的任务；
+检查点保留，旧 worker 仍被租约校验拒绝。活租约不受影响，更多说明见
+[租约恢复](lease-recovery.md)。查看较大积压时使用 [jobs 游标分页](job-pagination.md)，
+在 CAS 更新别名前先用 [alias-show](alias-inspection.md) 读取当前修订号。
+
 取消会立即撤销发布资格；正在执行的 Python handler 可能继续计算到返回。尚未保存
 检查点的步骤在崩溃后可能重复执行；服务创建的不可变快照通过内容身份复用。直接
 调用外部系统的自定义 handler 必须自行设计幂等机制。应用不宣称任意副作用恰好一次。

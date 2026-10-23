@@ -83,6 +83,7 @@ bl diff typed clean --key order_id --sample-limit 3
 pbl() { python3 -m batchledger --workspace .pipeline-workspace "$@"; }
 field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
 pbl init
+pbl pipeline-check examples/pipeline-plan.json
 JOB=$(pbl pipeline-submit examples/pipeline-plan.json --key orders-demo-v1 --max-attempts 3 --retry-delay 0 | field id)
 pbl worker --id demo-worker --lease-seconds 300 --max-jobs 1
 pbl jobs --limit 10
@@ -100,6 +101,11 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 不无限等待。按需由操作员再次调用。租约过期后，后续领取会进行有限数量的恢复检查。
 成功检查点会复用，未保存检查点的步骤可能再次计算；细节见运维指南。
 
+`pipeline-check` 只输出规范化计划、摘要和执行顺序，不入队或执行，正式提交时会重新
+检查输入。详见[预检说明](pipeline-preflight.md)。任务积压可用返回的 `next_after`
+继续 `jobs --after ID`；完成页返回 null，详见[任务分页](job-pagination.md)。
+需要只处理过期租约而不执行任务时，运行 `recover-jobs --limit N`，然后检查任务状态。
+
 ## 完整命令表
 
 表中大写项为需要替换的参数。详细的参数校验和默认值可用各命令的 `--help` 查看。
@@ -110,11 +116,12 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `--version`、`--help` | 显示版本或帮助 |
 | `init` | 初始化工作区；兼容配置的重复初始化是幂等的 |
 | `store NAME INPUT [--parent REF]` | 从不超过 16 MiB 的 JSON 对象数组入库 |
-| `ingest NAME SOURCE [--format csv/jsonl/json/zip] [--encoding NAME] [--delimiter CHAR] [--max-rows N] [--max-file-bytes N] [--member NAME] [--skip-blank-lines]` | 有界源快照导入；ZIP member 名精确匹配 |
+| `ingest NAME SOURCE [--sha256 HASH] [--format csv/jsonl/json/zip] [--encoding NAME] [--delimiter CHAR] [--max-rows N] [--max-file-bytes N] [--member NAME] [--skip-blank-lines]` | 有界源快照导入，可固定预期源摘要；ZIP member 名精确匹配 |
 | `list [--name NAME] [--after ID] [--limit N]` | 按 ID 游标列出快照，名称只是筛选标签 |
 | `show REF`、`lineage REF` | 查看快照头或祖先链 |
 | `rows REF [--after INDEX] [--limit N]` | 读取记录页；默认 after=-1，下一页使用返回的 next_after |
 | `alias NAME REF [--expected-revision N]` | CAS 更新别名；新建用 0，更新使用当前 revision |
+| `aliases [--after NAME] [--limit N]`、`alias-show NAME` | 分页查看别名，或读取更新前所需的当前目标和修订号 |
 | `audit [--after ID] [--limit N]`、`summary`、`verify` | 审计页、目录计数和完整性验证 |
 | `backup DESTINATION` | 在线一致 SQLite 备份，拒绝覆盖 |
 | `restore SNAPSHOT [--sha256 HASH]` | 恢复到全局 workspace 指定的新目录 |
@@ -122,8 +129,10 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `quality REF NAME SPEC`、`quality-report REF` | 保存通过/隔离分区及报告，或读回完整报告 |
 | `transform REF NAME PLAN`、`replay-transform REF` | 保存转换与血缘，或重新计算并比对证据 |
 | `pipeline-submit PLAN --key KEY [--max-attempts N] [--retry-delay SECONDS]` | 提交幂等流水线请求 |
+| `pipeline-check PLAN` | 预览规范化计划、固定源身份和执行顺序，不创建任务或产物 |
 | `worker --id WORKER [--lease-seconds N] [--max-jobs N]` | 有界领取和执行任务 |
-| `jobs [--state STATE] [--limit N]`、`job ID` | 查看任务列表或单个任务 |
+| `jobs [--state STATE] [--after ID] [--limit N]`、`job ID` | 分页查看任务列表或单个任务 |
+| `recover-jobs [--limit N]` | 只处理已过期租约，不领取或执行任务 |
 | `job-events ID [--after ID] [--limit N]`、`checkpoints ID` | 查看状态事件与已完成步骤 |
 | `cancel ID`、`retry ID` | 取消任务，或明确重试 dead 任务 |
 | `export REF DESTINATION [--csv] [--column FIELD] [--allow-formulas]` | 发布不覆盖的确定性交付 ZIP |
@@ -133,3 +142,4 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 引用 REF 接受完整 64 位十六进制 ID 或显式别名，名称标签不会自动解析为快照。
 `list` 的 `--after` 为数据集 ID，`rows` 为零基记录位置，`audit` 为事件 ID，不可混用。
 `diff` 遇到缺失或重复业务键会报错；`--sample-limit 0` 只保留准确计数。
+别名分页的 after 是名称，任务分页的 after 是任务 ID，均与记录页的整数位置不同。

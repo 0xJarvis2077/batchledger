@@ -14,14 +14,19 @@ python3 -m batchledger --version
 python3 -m tools.demo --output .demo-output
 python3 -m batchledger --workspace .demo-output/workspace rows totals
 python3 -m batchledger --workspace .demo-output/workspace quality-report quality-report
+python3 -m batchledger --workspace .demo-output/workspace replay-quality quality-receipt
+python3 -m batchledger --workspace .demo-output/workspace queue-status
 python3 -m batchledger --workspace .demo-output/workspace verify
+python3 -m batchledger verify-backup .demo-output/backup.sqlite3
 ```
 
 样例全部为合成订单：5 行 CSV 的编号 `001` 和数字字符串原样保留；显式转换后，
 质量规则隔离 1 行负数量，通过的 4 行再次经过零错误门禁，汇总成 NORTH 4000 分、
 SOUTH 3000 分。四个数据步骤通过真实队列执行，保存检查点并验证相同请求复用任务。
-工具生成 `result.json`、`strict-spec.json`、`totals.jsonl` 和带 CSV 的 `delivery.zip`，
-验证转换可复算、交付包完整且版本差异只移除了坏行。输出目录必须不存在；再次体验
+工具保存计划预检、严格规则试跑、质量复算、队列状态和备份核验的结果，并生成
+`result.json`、`totals.jsonl`、带 CSV 的 `delivery.zip` 以及 `backup.sqlite3`。
+质量与转换可复算，交付摘要匹配，版本差异只移除了坏行；
+[操作演练](docs/operator-workflow.md) 说明每份产物的用途。输出目录必须不存在；再次体验
 请换一个目录。还可以手动再导出一份：
 
 ```sh
@@ -68,17 +73,12 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 [实测验收记录](docs/verification.md) 包含精确 SHA、六阶段统计和已通过的 CI；
 提交历史记录本次实际实现过程，样例不包含生产或个人数据。
 
-提交前可用 [pipeline-check](docs/pipeline-preflight.md) 预览固定输入和执行顺序，
-提交时传入 `--expected-plan-hash` 可拒绝预检后发生变化的计划或输入；
-导入时用 [ingest --sha256](docs/pinned-intake.md) 指定预期源文件版本。
-运维时可[分页查询任务](docs/job-pagination.md)、[查询别名修订号](docs/alias-inspection.md)，
-或[只恢复过期租约](docs/lease-recovery.md)再决定是否启动 worker。
-用 [queue-status](docs/queue-status.md) 可一次查看全部积压、重试等待和过期租约数量。
-交付前可用 [replay-quality](docs/quality-replay.md) 从回执复算质量决定，核对通过分区、
-隔离分区和完整报告；转换产物可用 `replay-transform` 复算。
-调整规则时先用 [quality-check](docs/quality-preview.md) 流式试跑，确认后再发布质量产物。
-备份后可用 [verify-backup](docs/backup-verification.md) 在临时目录演练恢复并核验数据与审计链。
-需要向下游程序传递纯记录时，可用 [export-jsonl](docs/jsonl-export.md) 原子导出完整快照。
+| 操作环节 | 使用入口 |
+| --- | --- |
+| 固定输入 | [pipeline-check 与提交摘要保护](docs/pipeline-preflight.md)、[ingest --sha256](docs/pinned-intake.md) |
+| 调整与复核质量 | [quality-check 试跑](docs/quality-preview.md)、[replay-quality 回执复算](docs/quality-replay.md)、`replay-transform` |
+| 观察和恢复任务 | [queue-status](docs/queue-status.md)、[任务分页及性能基准](docs/job-pagination.md)、[只恢复过期租约](docs/lease-recovery.md) |
+| 管理引用与交付 | [别名修订号](docs/alias-inspection.md)、[完整 JSONL 导出](docs/jsonl-export.md)、[备份核验](docs/backup-verification.md) |
 
 ## 使用边界
 

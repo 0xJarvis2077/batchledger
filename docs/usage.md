@@ -58,8 +58,8 @@ units=5、amount_cents=3000。`tools.demo` 还会用 `max_errors: 0` 对通过�
 继续使用上面的 `bl` 函数和工作区：
 
 ```sh
-bl export totals .manual-delivery.zip --csv --column region --column orders --column units --column amount_cents
-python3 -m batchledger verify-bundle .manual-delivery.zip
+DELIVERY_SHA=$(bl export totals .manual-delivery.zip --csv --column region --column orders --column units --column amount_cents | field sha256)
+python3 -m batchledger verify-bundle .manual-delivery.zip --sha256 "$DELIVERY_SHA"
 bl diff typed clean --key order_id --sample-limit 3
 ```
 
@@ -67,6 +67,9 @@ bl diff typed clean --key order_id --sample-limit 3
 把缺失和 null 都显示为空，嵌套值显示为规范 JSON。`--column` 必须覆盖所有源字段，
 重复指定决定列顺序。默认对公式前缀字符串加单引号；只有确定需要原样展示时才使用
 `--allow-formulas`。导出目标必须不存在，校验无需打开工作区。
+`--sha256` 接受导出结果中的 64 位小写十六进制归档摘要，可从独立记录传给接收方。
+它与执行校验的同一私有副本比较，匹配后仍检查全部结构和语义；不匹配返回退出码 5，
+摘要格式错误返回退出码 2。省略时保持原有的包内一致性校验。
 
 ## 提交和运行流水线
 
@@ -124,7 +127,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `job-events ID [--after ID] [--limit N]`、`checkpoints ID` | 查看状态事件与已完成步骤 |
 | `cancel ID`、`retry ID` | 取消任务，或明确重试 dead 任务 |
 | `export REF DESTINATION [--csv] [--column FIELD] [--allow-formulas]` | 发布不覆盖的确定性交付 ZIP |
-| `verify-bundle PATH [--max-bytes N] [--max-member-bytes N] [--max-expanded-bytes N] [--max-record-bytes N] [--max-rows N]` | 独立校验交付包，并可收紧或调整预算 |
+| `verify-bundle PATH [--sha256 HASH] [--max-bytes N] [--max-member-bytes N] [--max-expanded-bytes N] [--max-record-bytes N] [--max-rows N]` | 独立校验交付包，可核对另存的归档摘要并调整预算 |
 | `diff LEFT RIGHT --key FIELD [--sample-limit N] [--max-rows N] [--max-index-bytes N]` | 以唯一业务键比较；复合键重复 --key |
 
 引用 REF 接受完整 64 位十六进制 ID 或显式别名，名称标签不会自动解析为快照。

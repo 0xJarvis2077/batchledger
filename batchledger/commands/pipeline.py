@@ -5,13 +5,18 @@ from pathlib import Path
 
 from batchledger.codec import parse_json
 from batchledger.errors import ValidationError
-from batchledger.pipeline import JobQueue, RetryPolicy, Runner
+from batchledger.pipeline import JobQueue, PipelinePlan, RetryPolicy, Runner
 from batchledger.services.pipeline import builtin_handlers, prepare_plan
 from batchledger.storage.catalog import Catalog
 from batchledger.storage.identifiers import integer
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:
+    check = subparsers.add_parser(
+        "pipeline-check", help="validate and preview a plan without enqueueing it"
+    )
+    check.add_argument("plan", type=Path)
+    check.set_defaults(handler=check_pipeline)
     submit = subparsers.add_parser(
         "pipeline-submit", help="validate and enqueue a reproducible pipeline"
     )
@@ -46,12 +51,30 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         parser.set_defaults(handler=callback)
 
 
-def submit_pipeline(args: argparse.Namespace) -> dict:
-    if args.plan.stat().st_size > 8 * 1048576:
+def _prepare_file(catalog: Catalog, path: Path) -> PipelinePlan:
+    maximum = 8 * 1048576
+    with path.open("rb") as stream:
+        raw = stream.read(maximum + 1)
+    if len(raw) > maximum:
         raise ValidationError("pipeline file exceeds 8 MiB")
-    definition = parse_json(args.plan.read_text(encoding="utf-8"))
+    definition = parse_json(raw.decode("utf-8"))
+    return prepare_plan(catalog, definition, path.resolve().parent)
+
+
+def check_pipeline(args: argparse.Namespace) -> dict:
     with Catalog(args.workspace) as catalog:
-        plan = prepare_plan(catalog, definition, args.plan.resolve().parent)
+        plan = _prepare_file(catalog, args.plan)
+        return {
+            "valid": True,
+            "plan_hash": plan.identity,
+            "ordered_steps": [step.id for step in plan.ordered_steps()],
+            "plan": plan.to_dict(),
+        }
+
+
+def submit_pipeline(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        plan = _prepare_file(catalog, args.plan)
         policy = RetryPolicy(
             max_attempts=args.max_attempts, base_delay=args.retry_delay
         )

@@ -102,7 +102,8 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 成功检查点会复用，未保存检查点的步骤可能再次计算；细节见运维指南。
 
 `pipeline-check` 只输出规范化计划、摘要和执行顺序，不入队或执行，正式提交时会重新
-检查输入。详见[预检说明](pipeline-preflight.md)。任务积压可用返回的 `next_after`
+检查输入。使用 `pipeline-submit --expected-plan-hash HASH` 可要求它与预检结果一致；
+不一致时返回冲突且不入队。详见[预检说明](pipeline-preflight.md)。任务积压可用返回的 `next_after`
 继续 `jobs --after ID`；完成页返回 null，详见[任务分页](job-pagination.md)。
 需要只处理过期租约而不执行任务时，运行 `recover-jobs --limit N`，然后检查任务状态。
 
@@ -128,7 +129,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `profile REF`、`infer-schema REF` | 全量有界统计与描述性模式建议，不改变数据 |
 | `quality REF NAME SPEC`、`quality-report REF` | 保存通过/隔离分区及报告，或读回完整报告 |
 | `transform REF NAME PLAN`、`replay-transform REF` | 保存转换与血缘，或重新计算并比对证据 |
-| `pipeline-submit PLAN --key KEY [--max-attempts N] [--retry-delay SECONDS]` | 提交幂等流水线请求 |
+| `pipeline-submit PLAN --key KEY [--expected-plan-hash HASH] [--max-attempts N] [--retry-delay SECONDS]` | 提交幂等流水线请求，可要求匹配预检摘要 |
 | `pipeline-check PLAN` | 预览规范化计划、固定源身份和执行顺序，不创建任务或产物 |
 | `worker --id WORKER [--lease-seconds N] [--max-jobs N]` | 有界领取和执行任务 |
 | `jobs [--state STATE] [--after ID] [--limit N]`、`job ID` | 分页查看任务列表或单个任务 |

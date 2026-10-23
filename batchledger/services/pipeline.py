@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 
-from batchledger.errors import IntegrityError, ValidationError
+from batchledger.errors import ConflictError, IntegrityError, ValidationError
 from batchledger.ingest import ReadOptions, inspect_source
 from batchledger.pipeline import PipelinePlan
 from batchledger.quality import QualitySpec
@@ -12,17 +12,30 @@ from batchledger.services.intake import import_source
 from batchledger.services.quality import run_quality
 from batchledger.services.transform import run_transform
 from batchledger.storage.catalog import Catalog
-from batchledger.storage.identifiers import name
+from batchledger.storage.identifiers import content_id, name
 from batchledger.transform import TransformPlan
 
 
-def prepare_plan(catalog: Catalog, value: dict, base_directory: Path) -> PipelinePlan:
+def prepare_plan(
+    catalog: Catalog,
+    value: dict,
+    base_directory: Path,
+    *,
+    expected_plan_hash: str | None = None,
+) -> PipelinePlan:
     """Validate every processor before enqueueing and pin source identities.
 
     Relative file paths resolve against the plan file, not the worker's cwd.
     Local source bytes must remain available until ingestion has checkpointed.
     A changed source fails explicitly instead of silently changing a retry's input.
     """
+    if expected_plan_hash is not None:
+        try:
+            content_id(expected_plan_hash)
+        except ValidationError as exc:
+            raise ValidationError(
+                "expected_plan_hash must be 64 lowercase hexadecimal characters"
+            ) from exc
     parsed = PipelinePlan.from_dict(value)
     normalized = parsed.to_dict()
     for step in normalized["steps"]:
@@ -87,7 +100,12 @@ def prepare_plan(catalog: Catalog, value: dict, base_directory: Path) -> Pipelin
                 else TransformPlan.from_dict(config[key])
             )
             config[key] = definition.to_dict()
-    return PipelinePlan.from_dict(normalized)
+    prepared = PipelinePlan.from_dict(normalized)
+    if expected_plan_hash is not None and prepared.identity != expected_plan_hash:
+        raise ConflictError(
+            "prepared plan differs from expected_plan_hash; run pipeline-check again"
+        )
+    return prepared
 
 
 def _source(config: dict, inputs: dict[str, dict]) -> str:

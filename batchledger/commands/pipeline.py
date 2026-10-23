@@ -24,6 +24,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     )
     submit.add_argument("plan", type=Path)
     submit.add_argument("--key", required=True)
+    submit.add_argument(
+        "--expected-plan-hash", help="require the plan_hash returned by pipeline-check"
+    )
     submit.add_argument("--max-attempts", type=int, default=3)
     submit.add_argument("--retry-delay", type=float, default=1.0)
     submit.set_defaults(handler=submit_pipeline)
@@ -63,14 +66,21 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         parser.set_defaults(handler=callback)
 
 
-def _prepare_file(catalog: Catalog, path: Path) -> PipelinePlan:
+def _prepare_file(
+    catalog: Catalog, path: Path, *, expected_plan_hash: str | None = None
+) -> PipelinePlan:
     maximum = 8 * 1048576
     with path.open("rb") as stream:
         raw = stream.read(maximum + 1)
     if len(raw) > maximum:
         raise ValidationError("pipeline file exceeds 8 MiB")
     definition = parse_json(raw.decode("utf-8"))
-    return prepare_plan(catalog, definition, path.resolve().parent)
+    return prepare_plan(
+        catalog,
+        definition,
+        path.resolve().parent,
+        expected_plan_hash=expected_plan_hash,
+    )
 
 
 def check_pipeline(args: argparse.Namespace) -> dict:
@@ -86,7 +96,9 @@ def check_pipeline(args: argparse.Namespace) -> dict:
 
 def submit_pipeline(args: argparse.Namespace) -> dict:
     with Catalog(args.workspace) as catalog:
-        plan = _prepare_file(catalog, args.plan)
+        plan = _prepare_file(
+            catalog, args.plan, expected_plan_hash=args.expected_plan_hash
+        )
         policy = RetryPolicy(
             max_attempts=args.max_attempts, base_delay=args.retry_delay
         )

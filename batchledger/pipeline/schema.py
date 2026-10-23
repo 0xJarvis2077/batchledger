@@ -4,6 +4,14 @@ from batchledger.errors import IntegrityError
 from batchledger.storage.database import Database
 
 
+# Additive indexes do not change the version-one table/row contract. Older
+# readers can keep using these workspaces and backups without a format migration.
+LISTING_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS pipeline_created ON pipeline_jobs(created_at, id)",
+    "CREATE INDEX IF NOT EXISTS pipeline_state_created ON pipeline_jobs(state, created_at, id)",
+)
+
+
 STATEMENTS = (
     """CREATE TABLE pipeline_jobs (
         id TEXT PRIMARY KEY,
@@ -58,9 +66,11 @@ def install(database: Database) -> None:
         if row is not None:
             if row["version"] != 1:
                 raise IntegrityError("unsupported pipeline schema version")
-            return
-        for statement in STATEMENTS:
+        else:
+            for statement in STATEMENTS:
+                connection.execute(statement)
+            connection.execute(
+                "INSERT INTO pipeline_schema(name, version) VALUES ('jobs', 1)"
+            )
+        for statement in LISTING_INDEXES:
             connection.execute(statement)
-        connection.execute(
-            "INSERT INTO pipeline_schema(name, version) VALUES ('jobs', 1)"
-        )

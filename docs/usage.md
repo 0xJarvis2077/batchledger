@@ -26,9 +26,11 @@ bl quality typed orders.quality examples/quality-spec.json > .manual-quality.jso
 CLEAN=$(field dataset_id < .manual-quality.json)
 REJECTED=$(field rejected_id < .manual-quality.json)
 REPORT=$(field report_id < .manual-quality.json)
+RECEIPT=$(field receipt_id < .manual-quality.json)
 bl alias clean "$CLEAN"
 bl alias quarantine "$REJECTED"
 bl quality-report "$REPORT"
+bl replay-quality "$RECEIPT"
 bl rows quarantine
 TOTALS=$(bl transform clean orders.totals examples/aggregate-plan.json | field dataset_id)
 bl alias totals "$TOTALS"
@@ -128,6 +130,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `restore SNAPSHOT [--sha256 HASH]` | 恢复到全局 workspace 指定的新目录 |
 | `profile REF`、`infer-schema REF` | 全量有界统计与描述性模式建议，不改变数据 |
 | `quality REF NAME SPEC`、`quality-report REF` | 保存通过/隔离分区及报告，或读回完整报告 |
+| `replay-quality RECEIPT_REF` | 复算回执关联的质量决定、分区和报告，不产生新数据 |
 | `transform REF NAME PLAN`、`replay-transform REF` | 保存转换与血缘，或重新计算并比对证据 |
 | `pipeline-submit PLAN --key KEY [--expected-plan-hash HASH] [--max-attempts N] [--retry-delay SECONDS]` | 提交幂等流水线请求，可要求匹配预检摘要 |
 | `pipeline-check PLAN` | 预览规范化计划、固定源身份和执行顺序，不创建任务或产物 |

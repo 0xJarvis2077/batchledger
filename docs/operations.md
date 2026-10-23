@@ -107,6 +107,10 @@ ZIP/文件迭代提前停止仅释放资源，不代表已校验未读部分或�
 
 ## 交付完整性与信息范围
 
+交付前可运行 [replay-quality RECEIPT_REF](quality-replay.md) 确认质量证据可复算。
+返回的 `replayed: true` 与 `passed` 含义不同：失败门禁的正确复算仍返回退出码 0，
+但 `passed` 保持 false；只有读取 `passed` 才能判断是否达到当时的门禁要求。
+
 `verify-bundle` 重新校验规范 JSONL、行数、manifest、provenance、CSV 展示及目录
 身份，不依赖工作区。返回 `authenticity: not_authenticated` 表示没有作者认证；
 攻击者若能一致地重写整个包，普通摘要不能识别作者变化。父数据集 ID 只是合法引用，

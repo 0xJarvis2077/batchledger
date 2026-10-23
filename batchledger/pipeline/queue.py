@@ -1,6 +1,7 @@
 """Durable request admission, inspection and explicit operator transitions."""
 
 from collections.abc import Callable
+import re
 import time
 import uuid
 
@@ -119,14 +120,52 @@ class JobQueue:
     def get(self, job_id: str) -> Job:
         return job_from_row(require_job(self.database.connection, job_id))
 
-    def list(self, *, state: str | None = None, limit: int = 100) -> tuple[Job, ...]:
+    def list(
+        self,
+        *,
+        state: str | None = None,
+        limit: int = 100,
+        after: str | None = None,
+    ) -> tuple[Job, ...]:
+        """Return jobs ordered by creation time and ID, strictly after a job cursor."""
         positive_integer(limit, "limit", 1000)
+        return self._list_jobs(state=state, after=after, fetch_limit=limit)
+
+    def list_page(
+        self,
+        *,
+        state: str | None = None,
+        limit: int = 100,
+        after: str | None = None,
+    ) -> tuple[tuple[Job, ...], str | None]:
+        """Return at most limit jobs and a cursor only when another job exists.
+
+        The extra lookahead row is internal; both public list methods keep the
+        same 1..1000 limit contract. A cursor is independent of the state filter.
+        """
+        positive_integer(limit, "limit", 1000)
+        jobs = self._list_jobs(state=state, after=after, fetch_limit=limit + 1)
+        next_after = jobs[limit - 1].id if len(jobs) > limit else None
+        return jobs[:limit], next_after
+
+    def _list_jobs(
+        self, *, state: str | None, after: str | None, fetch_limit: int
+    ) -> tuple[Job, ...]:
         if state not in (None, "pending", "running", "succeeded", "dead", "cancelled"):
             raise ValidationError("unknown pipeline job state")
-        rows = self.database.connection.execute(
-            "SELECT * FROM pipeline_jobs WHERE (? IS NULL OR state=?) ORDER BY created_at,id LIMIT ?",
-            (state, state, limit),
-        ).fetchall()
+        query = "SELECT * FROM pipeline_jobs WHERE (? IS NULL OR state=?)"
+        parameters: list[str | float | int | None] = [state, state]
+        if after is not None:
+            if not isinstance(after, str) or not re.fullmatch(r"[0-9a-f]{32}", after):
+                raise ValidationError(
+                    "job cursor must be a 32-character lowercase hex job ID"
+                )
+            anchor = require_job(self.database.connection, after)
+            query += " AND (created_at,id) > (?,?)"
+            parameters.extend((anchor["created_at"], anchor["id"]))
+        query += " ORDER BY created_at,id LIMIT ?"
+        parameters.append(fetch_limit)
+        rows = self.database.connection.execute(query, parameters).fetchall()
         return tuple(job_from_row(row) for row in rows)
 
     def events(

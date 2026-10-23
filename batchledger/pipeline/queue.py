@@ -158,8 +158,11 @@ class JobQueue:
     ) -> tuple[Job, ...]:
         if state not in (None, "pending", "running", "succeeded", "dead", "cancelled"):
             raise ValidationError("unknown pipeline job state")
-        query = "SELECT * FROM pipeline_jobs WHERE (? IS NULL OR state=?)"
-        parameters: list[str | float | int | None] = [state, state]
+        query = "SELECT * FROM pipeline_jobs WHERE 1=1"
+        parameters: list[str | float | int] = []
+        if state is not None:
+            query += " AND state=?"
+            parameters.append(state)
         if after is not None:
             if not isinstance(after, str) or not re.fullmatch(r"[0-9a-f]{32}", after):
                 raise ValidationError(

@@ -41,6 +41,17 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     alias.add_argument("reference")
     alias.add_argument("--expected-revision", type=int, default=0)
     alias.set_defaults(handler=set_alias)
+    aliases = subparsers.add_parser("aliases", help="page aliases in name order")
+    aliases.add_argument("--after", default="", help="exclusive alias name cursor")
+    aliases.add_argument("--limit", type=int, default=100, help="page size: 1-1000")
+    aliases.set_defaults(handler=list_aliases)
+    alias_show = subparsers.add_parser(
+        "alias-show",
+        help="show an alias target and current CAS revision",
+        description="Show an alias target and current CAS revision for updates.",
+    )
+    alias_show.add_argument("name")
+    alias_show.set_defaults(handler=show_alias)
     audit = subparsers.add_parser("audit", help="page the local audit log")
     audit.add_argument("--after", type=int, default=0)
     audit.add_argument("--limit", type=int, default=100)
@@ -110,6 +121,22 @@ def set_alias(args: argparse.Namespace) -> dict:
         return catalog.aliases.set(
             args.name, catalog.resolve(args.reference).id, args.expected_revision
         ).to_dict()
+
+
+def list_aliases(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        values, next_after = catalog.aliases.list_page(
+            after=args.after, limit=args.limit
+        )
+        return {
+            "aliases": [item.to_dict() for item in values],
+            "next_after": next_after,
+        }
+
+
+def show_alias(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return catalog.aliases.get(args.name).to_dict()
 
 
 def show_lineage(args: argparse.Namespace) -> dict:

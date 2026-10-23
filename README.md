@@ -72,6 +72,7 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 导入时用 [ingest --sha256](docs/pinned-intake.md) 指定预期源文件版本。
 运维时可[分页查询任务](docs/job-pagination.md)、[查询别名修订号](docs/alias-inspection.md)，
 或[只恢复过期租约](docs/lease-recovery.md)再决定是否启动 worker。
+用 [queue-status](docs/queue-status.md) 可一次查看全部积压、重试等待和过期租约数量。
 
 ## 使用边界
 

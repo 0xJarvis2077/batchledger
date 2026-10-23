@@ -56,6 +56,9 @@ WAL 侧车、非独立 journal 模式、结构错误、缺失引用或摘要不�
 
 ## 任务恢复与取消
 
+先用 [queue-status](queue-status.md) 查看全部任务的状态计数、可执行/退避等待数量、
+过期租约和下一次可执行时间。查看不会触发恢复；过期租约在恢复前仍属于 running。
+
 任务状态为 pending、running、succeeded、dead、cancelled。任务 key 绑定规范计划
 和重试策略；相同请求返回同一任务。每次领取增加 attempt 和 generation，检查点、
 心跳和最终结果写入均校验当前租约。到达截止时间即视为过期，旧 worker 不能延迟

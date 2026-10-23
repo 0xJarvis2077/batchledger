@@ -8,6 +8,7 @@ import uuid
 from batchledger.codec import canonical_json, digest, parse_json
 from batchledger.errors import ConflictError, ValidationError
 from batchledger.pipeline.models import Event, Job, Lease
+from batchledger.pipeline.inspection import queue_status
 from batchledger.pipeline.leases import LeaseStore
 from batchledger.pipeline.plan import PipelinePlan
 from batchledger.pipeline.retry import RetryPolicy
@@ -119,6 +120,10 @@ class JobQueue:
 
     def get(self, job_id: str) -> Job:
         return job_from_row(require_job(self.database.connection, job_id))
+
+    def status(self, *, now: float | None = None) -> dict:
+        """Summarize queue readiness and lease expiry without recovering jobs."""
+        return queue_status(self.database, now=self.time(now))
 
     def list(
         self,

@@ -15,6 +15,10 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ingest.add_argument("name")
     ingest.add_argument("source", type=Path)
     ingest.add_argument("--format", choices=("csv", "jsonl", "json", "zip"))
+    ingest.add_argument(
+        "--sha256",
+        help="require the original file bytes to match this lowercase SHA-256",
+    )
     ingest.add_argument("--encoding", default="utf-8-sig")
     ingest.add_argument("--delimiter", default=",")
     ingest.add_argument("--max-rows", type=int, default=1000000)
@@ -43,7 +47,9 @@ def ingest_source(args: argparse.Namespace) -> dict:
         skip_blank_lines=args.skip_blank_lines,
     )
     with Catalog(args.workspace) as catalog:
-        return import_source(catalog, args.name, args.source, options).to_dict()
+        return import_source(
+            catalog, args.name, args.source, options, expected_sha256=args.sha256
+        ).to_dict()
 
 
 def show_profile(args: argparse.Namespace) -> dict:

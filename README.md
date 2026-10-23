@@ -25,12 +25,15 @@ SOUTH 3000 分。四个数据步骤通过真实队列执行，保存检查点并
 请换一个目录。还可以手动再导出一份：
 
 ```sh
-python3 -m batchledger --workspace .demo-output/workspace export totals .demo-output/delivery-copy.zip --csv
-python3 -m batchledger verify-bundle .demo-output/delivery-copy.zip
+python3 -m batchledger --workspace .demo-output/workspace export totals .demo-output/delivery-copy.zip --csv > .demo-output/export.json
+DELIVERY_SHA=$(python3 -c 'import json; print(json.load(open(".demo-output/export.json", encoding="utf-8"))["sha256"])')
+python3 -m batchledger verify-bundle .demo-output/delivery-copy.zip --sha256 "$DELIVERY_SHA"
 ```
 
 交付包带有原始 JSONL、可选 CSV、manifest 和 provenance，可在没有原工作区的
 机器上校验。CSV 默认转义可能触发电子表格公式的字符串，JSONL 保持原值。
+`verify-bundle --sha256` 可与交付时另行保存的摘要核对，发现被替换的完整归档；
+不提供此参数时仍执行包内一致性校验。
 
 ## 离线构建与验证
 

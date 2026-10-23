@@ -6,6 +6,7 @@ import zlib
 
 from batchledger.codec import canonical_json, parse_json
 from batchledger.errors import IntegrityError, NotFoundError, ValidationError
+from batchledger.storage.identifiers import content_id
 from batchledger.delivery.csv_view import csv_lines
 from batchledger.delivery.manifest import validate_manifest
 from batchledger.delivery.options import BundleLimits
@@ -54,22 +55,39 @@ def _verify_csv(archive: zipfile.ZipFile, options: dict, limits: BundleLimits) -
             raise IntegrityError(f"Invalid CSV presentation: {exc}") from exc
 
 
-def verify_bundle(path: Path, limits: BundleLimits | None = None) -> dict:
+def verify_bundle(
+    path: Path,
+    limits: BundleLimits | None = None,
+    *,
+    expected_sha256: str | None = None,
+) -> dict:
     """Verify bytes, record count, provenance, identity and optional CSV offline.
 
     This establishes internal consistency and corruption detection, not the
-    publisher's authenticity. No member is extracted and no workspace is opened.
+    publisher's authenticity. An optional expected_sha256 pins the complete ZIP
+    to a separately recorded, lowercase checksum. It is checked against the same
+    private snapshot used for all semantic checks, which still run on a match.
+    No member is extracted and no workspace is opened.
     """
     path = Path(path)
     limits = BundleLimits() if limits is None else limits
     if not isinstance(limits, BundleLimits):
         raise ValidationError("limits must be a BundleLimits instance")
+    if expected_sha256 is not None:
+        try:
+            content_id(expected_sha256)
+        except ValidationError as exc:
+            raise ValidationError(
+                "expected_sha256 must be 64 lowercase hexadecimal characters"
+            ) from exc
     if path.is_symlink() or not path.is_file():
         raise NotFoundError("Bundle must be an existing regular file")
     if path.stat().st_size > limits.max_archive_bytes:
         raise IntegrityError("Bundle exceeds archive byte limit")
     try:
         with stable_snapshot(path, limits.max_archive_bytes) as (raw, snapshot):
+            if expected_sha256 is not None and snapshot["sha256"] != expected_sha256:
+                raise IntegrityError("Bundle SHA-256 does not match expected checksum")
             preflight_directory(raw)
             with zipfile.ZipFile(raw) as archive:
                 members = inspect_members(archive, limits)

@@ -158,6 +158,41 @@ class DeliveryModuleTests(unittest.TestCase):
             self.command("verify-bundle", damaged, status=5)["error"], "integrity_error"
         )
 
+    def test_verify_accepts_exported_checksum_without_opening_workspace(self):
+        self.command("init")
+        reference = self.store("pinned", [{"id": 1}])
+        path = self.root / "delivery.zip"
+        exported = self.command("export", reference, path)
+        absent = self.root / "absent"
+        verified = self.command(
+            "verify-bundle", path, "--sha256", exported["sha256"], workspace=absent
+        )
+        self.assertTrue(verified["verified"])
+        self.assertEqual(verified["sha256"], exported["sha256"])
+        self.assertEqual(verified["authenticity"], "not_authenticated")
+        failure = self.command(
+            "verify-bundle",
+            path,
+            "--sha256",
+            "0" * 64,
+            status=5,
+            workspace=absent,
+        )
+        self.assertEqual(failure["error"], "integrity_error")
+        self.assertFalse(absent.exists())
+
+    def test_bad_expected_checksum_is_a_validation_error_before_file_access(self):
+        failure = self.command(
+            "verify-bundle",
+            self.root / "absent.zip",
+            "--sha256",
+            "invalid",
+            status=2,
+        )
+        self.assertEqual(failure["error"], "validation_error")
+        self.assertIn("expected_sha256", failure["message"])
+        self.assertFalse(self.workspace.exists())
+
     def test_formula_header_collision_fails_closed_at_public_entrypoint(self):
         self.command("init")
         reference = self.store("ambiguous", [{"=name": 1, "'=name": 2}])

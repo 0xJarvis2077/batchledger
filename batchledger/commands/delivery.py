@@ -41,6 +41,10 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "verify-bundle", help="verify a bundle without opening a workspace"
     )
     verify.add_argument("path", type=Path)
+    verify.add_argument(
+        "--sha256",
+        help="require this recorded 64-character lowercase SHA-256 of the ZIP",
+    )
     verify.add_argument("--max-bytes", type=int, help="maximum ZIP file size")
     verify.add_argument(
         "--max-member-bytes", type=int, help="maximum expanded member size"
@@ -92,7 +96,7 @@ def check_bundle(args: argparse.Namespace) -> dict:
     limits = BundleLimits(
         **{name: value for name, value in values.items() if value is not None}
     )
-    return verify_bundle(args.path, limits)
+    return verify_bundle(args.path, limits, expected_sha256=args.sha256)
 
 
 def compare_versions(args: argparse.Namespace) -> dict:

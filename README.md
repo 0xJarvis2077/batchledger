@@ -78,6 +78,7 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 隔离分区和完整报告；转换产物可用 `replay-transform` 复算。
 调整规则时先用 [quality-check](docs/quality-preview.md) 流式试跑，确认后再发布质量产物。
 备份后可用 [verify-backup](docs/backup-verification.md) 在临时目录演练恢复并核验数据与审计链。
+需要向下游程序传递纯记录时，可用 [export-jsonl](docs/jsonl-export.md) 原子导出完整快照。
 
 ## 使用边界
 

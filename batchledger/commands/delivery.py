@@ -7,8 +7,10 @@ from batchledger.delivery import (
     BundleLimits,
     DiffLimits,
     ExportOptions,
+    JsonlLimits,
     diff_datasets,
     export_dataset,
+    export_jsonl,
     verify_bundle,
 )
 from batchledger.storage import Catalog
@@ -36,6 +38,16 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         help="preserve formula-like strings in CSV; default escapes them",
     )
     export.set_defaults(handler=export_bundle)
+
+    jsonl = subparsers.add_parser(
+        "export-jsonl", help="export all records as an atomic no-overwrite JSONL file"
+    )
+    jsonl.add_argument("reference")
+    jsonl.add_argument("destination", type=Path)
+    jsonl.add_argument("--max-bytes", type=int)
+    jsonl.add_argument("--max-record-bytes", type=int)
+    jsonl.add_argument("--max-rows", type=int)
+    jsonl.set_defaults(handler=export_records)
 
     verify = subparsers.add_parser(
         "verify-bundle", help="verify a bundle without opening a workspace"
@@ -97,6 +109,19 @@ def check_bundle(args: argparse.Namespace) -> dict:
         **{name: value for name, value in values.items() if value is not None}
     )
     return verify_bundle(args.path, limits, expected_sha256=args.sha256)
+
+
+def export_records(args: argparse.Namespace) -> dict:
+    values = {
+        "max_bytes": args.max_bytes,
+        "max_record_bytes": args.max_record_bytes,
+        "max_rows": args.max_rows,
+    }
+    limits = JsonlLimits(
+        **{key: value for key, value in values.items() if value is not None}
+    )
+    with Catalog(args.workspace) as catalog:
+        return export_jsonl(catalog, args.reference, args.destination, limits)
 
 
 def compare_versions(args: argparse.Namespace) -> dict:

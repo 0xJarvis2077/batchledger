@@ -7,6 +7,19 @@ from batchledger.storage.identifiers import integer
 
 
 @dataclass(frozen=True)
+class JsonlLimits:
+    """Bounds on complete typed-record exports, including newline bytes."""
+
+    max_bytes: int = 512 * 1024 * 1024
+    max_record_bytes: int = 1024 * 1024
+    max_rows: int = 1_000_000
+
+    def __post_init__(self) -> None:
+        for key, value in asdict(self).items():
+            integer(value, key, 1)
+
+
+@dataclass(frozen=True)
 class BundleLimits:
     """Bounds apply to declared ZIP sizes and actual bytes read or produced."""
 

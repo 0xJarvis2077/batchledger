@@ -1,6 +1,7 @@
 """Exercise the shipped examples through real services and the offline CLI."""
 
 import json
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -47,6 +48,33 @@ class DemoTests(unittest.TestCase):
                 result["delivery"]["sha256"],
             )
             self.assertTrue((destination / "delivery.zip").is_file())
+            self.assertTrue(result["backup_verification"]["verified"])
+            self.assertEqual(
+                result["backup_verification"]["sha256"], result["backup"]["sha256"]
+            )
+            self.assertEqual(
+                result["backup_verification"]["sha256"],
+                hashlib.sha256(
+                    (destination / "backup.sqlite3").read_bytes()
+                ).hexdigest(),
+            )
+            self.assertFalse(result["quality_preview"]["passed"])
+            self.assertEqual(result["quality_preview"]["counts"]["rejected"], 1)
+            self.assertEqual(
+                json.loads((destination / "quality-preview.json").read_text()),
+                result["quality_preview"],
+            )
+            for replay in result["quality_replays"].values():
+                self.assertTrue(replay["replayed"])
+                self.assertTrue(replay["passed"])
+            self.assertEqual(result["queue_status"]["states"]["succeeded"], 1)
+            self.assertEqual(result["queue_status"]["pending"]["ready"], 0)
+            preview = json.loads((destination / "pipeline-preview.json").read_text())
+            self.assertEqual(preview["plan_hash"], result["pipeline"]["plan_hash"])
+            self.assertEqual(
+                result["jsonl_export"]["sha256"],
+                hashlib.sha256((destination / "totals.jsonl").read_bytes()).hexdigest(),
+            )
             expected = [
                 {"region": "NORTH", "orders": 2, "units": 5, "amount_cents": 4000},
                 {"region": "SOUTH", "orders": 2, "units": 5, "amount_cents": 3000},
@@ -105,7 +133,7 @@ class DemoTests(unittest.TestCase):
             application = build(ROOT, root / "batchledger.pyz")
             workspace = root / "workspace"
 
-            def invoke(*arguments, target=workspace):
+            def invoke(*arguments, target=workspace, expected_status=0):
                 process = subprocess.run(
                     [
                         sys.executable,
@@ -123,12 +151,16 @@ class DemoTests(unittest.TestCase):
                     },
                     capture_output=True,
                     text=True,
-                    check=True,
+                    check=False,
                 )
+                self.assertEqual(process.returncode, expected_status, process.stderr)
                 self.assertEqual(process.stderr, "")
                 return json.loads(process.stdout)
 
             invoke("init")
+            preflight = invoke(
+                "pipeline-check", str(ROOT / "examples/pipeline-plan.json")
+            )
             job = invoke(
                 "pipeline-submit",
                 str(ROOT / "examples/pipeline-plan.json"),
@@ -136,13 +168,35 @@ class DemoTests(unittest.TestCase):
                 "offline-demo",
                 "--retry-delay",
                 "0",
+                "--expected-plan-hash",
+                preflight["plan_hash"],
             )
+            self.assertEqual(invoke("queue-status")["pending"]["ready"], 1)
             worked = invoke(
                 "worker", "--id", "offline-worker", "--lease-seconds", "300"
             )
             self.assertEqual(worked["jobs"][0]["state"], "succeeded")
             completed = invoke("job", job["id"])
             steps = completed["result"]["steps"]
+            self.assertEqual(invoke("queue-status")["states"]["succeeded"], 1)
+            strict_definition = json.loads(
+                (ROOT / "examples/quality-spec.json").read_text()
+            )
+            strict_definition["max_errors"] = 0
+            strict_path = root / "strict.json"
+            strict_path.write_text(json.dumps(strict_definition), encoding="utf-8")
+            before_preview = invoke("summary")
+            preview = invoke(
+                "quality-check",
+                steps["normalize"]["dataset_id"],
+                str(strict_path),
+                expected_status=8,
+            )
+            self.assertFalse(preview["passed"])
+            self.assertEqual(invoke("summary"), before_preview)
+            self.assertTrue(
+                invoke("replay-quality", steps["quality"]["receipt_id"])["replayed"]
+            )
             self.assertEqual(set(steps), {"intake", "normalize", "quality", "totals"})
             identity = steps["totals"]["dataset_id"]
             totals = invoke("rows", identity)["records"]
@@ -153,6 +207,26 @@ class DemoTests(unittest.TestCase):
             verified = invoke("verify-bundle", str(package), target=absent)
             self.assertEqual(verified["sha256"], exported["sha256"])
             self.assertEqual(verified["rows"], 2)
+            self.assertFalse(absent.exists())
+            jsonl = root / "direct.jsonl"
+            plain = invoke("export-jsonl", identity, str(jsonl))
+            self.assertEqual(
+                plain["sha256"], hashlib.sha256(jsonl.read_bytes()).hexdigest()
+            )
+            self.assertEqual(
+                [json.loads(line) for line in jsonl.read_text().splitlines()], totals
+            )
+            snapshot = root / "backup.sqlite3"
+            backup = invoke("backup", str(snapshot))
+            checked_backup = invoke(
+                "verify-backup",
+                str(snapshot),
+                "--sha256",
+                backup["sha256"],
+                target=absent,
+            )
+            self.assertTrue(checked_backup["verified"])
+            self.assertEqual(checked_backup["sha256"], backup["sha256"])
             self.assertFalse(absent.exists())
             diff = invoke(
                 "diff",

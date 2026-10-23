@@ -10,6 +10,7 @@
 M1–M6 流程，输出目录必须不存在。结果包含任务 ID、检查点、质量计数、版本差异计数
 及交付包校验结果。要观察每一步，可在另一个全新工作区执行下面的 POSIX
 shell 脚本。`field` 只用标准库读取命令返回值，保存 ID 后建立显式别名。
+新版演练还保存预检、规则试跑、质量回执复算与备份核验，参见[操作演练](operator-workflow.md)。
 
 ```sh
 bl() { python3 -m batchledger --workspace .manual-workspace "$@"; }

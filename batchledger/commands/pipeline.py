@@ -6,6 +6,7 @@ from pathlib import Path
 from batchledger.codec import parse_json
 from batchledger.errors import ValidationError
 from batchledger.pipeline import JobQueue, PipelinePlan, RetryPolicy, Runner
+from batchledger.pipeline.inspection import queue_status
 from batchledger.pipeline.validation import positive_integer
 from batchledger.services.pipeline import builtin_handlers, prepare_plan
 from batchledger.storage.catalog import Catalog
@@ -38,6 +39,10 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     jobs.add_argument("--limit", type=int, default=100)
     jobs.add_argument("--after", help="continue after a previously returned job ID")
     jobs.set_defaults(handler=list_jobs)
+    status = subparsers.add_parser(
+        "queue-status", help="summarize all jobs, readiness and expired leases"
+    )
+    status.set_defaults(handler=show_queue_status)
     recover = subparsers.add_parser(
         "recover-jobs", help="recover expired leases without running any job"
     )
@@ -118,6 +123,11 @@ def recover_jobs(args: argparse.Namespace) -> dict:
     positive_integer(args.limit, "limit", 1000)
     with Catalog(args.workspace) as catalog:
         return {"recovered": JobQueue(catalog.database).recover(limit=args.limit)}
+
+
+def show_queue_status(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return queue_status(catalog.database)
 
 
 def show_job(args: argparse.Namespace) -> dict:

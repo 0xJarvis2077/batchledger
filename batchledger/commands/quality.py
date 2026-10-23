@@ -7,6 +7,7 @@ from batchledger.codec import parse_json
 from batchledger.errors import ValidationError
 from batchledger.quality import QualitySpec
 from batchledger.services.quality import load_quality_report, run_quality
+from batchledger.services.quality_replay import replay_quality
 from batchledger.storage.catalog import Catalog
 
 
@@ -23,6 +24,11 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     )
     report.add_argument("reference")
     report.set_defaults(handler=show_report)
+    replay = subparsers.add_parser(
+        "replay-quality", help="recompute a quality receipt and verify all evidence"
+    )
+    replay.add_argument("reference")
+    replay.set_defaults(handler=replay_report)
 
 
 def check_quality(args: argparse.Namespace) -> dict:
@@ -36,3 +42,8 @@ def check_quality(args: argparse.Namespace) -> dict:
 def show_report(args: argparse.Namespace) -> dict:
     with Catalog(args.workspace) as catalog:
         return load_quality_report(catalog, args.reference)
+
+
+def replay_report(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return replay_quality(catalog, args.reference)

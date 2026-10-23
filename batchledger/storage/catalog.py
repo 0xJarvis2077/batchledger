@@ -1,6 +1,6 @@
 """Application-facing storage facade with explicit resource ownership."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from pathlib import Path
 
 from batchledger.storage.aliases import AliasRepository
@@ -40,7 +40,7 @@ class Catalog:
 
     def records(
         self, reference: str, after: int = -1, limit: int | None = None
-    ) -> Iterator[dict]:
+    ) -> Generator[dict, None, None]:
         return self.datasets.iter_records(self.resolve(reference).id, after, limit)
 
     def events(self, after: int = 0, limit: int = 100) -> list[dict]:

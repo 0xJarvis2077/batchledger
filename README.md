@@ -74,6 +74,8 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 运维时可[分页查询任务](docs/job-pagination.md)、[查询别名修订号](docs/alias-inspection.md)，
 或[只恢复过期租约](docs/lease-recovery.md)再决定是否启动 worker。
 用 [queue-status](docs/queue-status.md) 可一次查看全部积压、重试等待和过期租约数量。
+交付前可用 [replay-quality](docs/quality-replay.md) 从回执复算质量决定，核对通过分区、
+隔离分区和完整报告；转换产物可用 `replay-transform` 复算。
 
 ## 使用边界
 

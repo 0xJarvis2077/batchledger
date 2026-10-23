@@ -1,6 +1,6 @@
 """Transactional immutable dataset creation and bounded record reads."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 import hashlib
 import uuid
 
@@ -145,7 +145,7 @@ class DatasetRepository:
 
     def iter_records(
         self, identifier: str, after: int = -1, limit: int | None = None
-    ) -> Iterator[dict]:
+    ) -> Generator[dict, None, None]:
         """Yield an ordered snapshot using a separate connection from writers.
 
         Close the iterator when stopping early to release its snapshot promptly.

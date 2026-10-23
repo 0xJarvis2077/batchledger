@@ -70,7 +70,31 @@ class AliasRepository:
             )
         return Alias(label, identifier, revision, updated)
 
+    def list_page(
+        self, *, after: str = "", limit: int = 100
+    ) -> tuple[list[Alias], str | None]:
+        """Read a bounded name-ordered page and an exact continuation cursor.
+
+        The empty cursor starts before every name. A nonempty cursor need not
+        identify an existing alias. Each call observes current alias revisions;
+        traversal does not reserve a snapshot across separate calls.
+        """
+        if after != "":
+            name(after, "after")
+        integer(limit, "limit", 1, 1000)
+        values = [
+            Alias(**dict(row))
+            for row in self.database.connection.execute(
+                "SELECT * FROM aliases WHERE name > ? ORDER BY name LIMIT ?",
+                (after, limit + 1),
+            )
+        ]
+        page = values[:limit]
+        next_after = page[-1].name if len(values) > limit else None
+        return page, next_after
+
     def list(self) -> list[Alias]:
+        """Return all aliases in name order (the original unbounded API)."""
         return [
             Alias(**dict(row))
             for row in self.database.connection.execute(

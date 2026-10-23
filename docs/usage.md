@@ -112,7 +112,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 ## 完整命令表
 
 表中大写项为需要替换的参数。详细的参数校验和默认值可用各命令的 `--help` 查看。
-所有目录命令均接受全局 `--workspace PATH`；`verify-bundle` 不需要目录。
+所有目录命令均接受全局 `--workspace PATH`；`verify-bundle`、`verify-backup` 不需要工作区。
 
 | 命令语法 | 行为 |
 | --- | --- |
@@ -128,6 +128,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `audit [--after ID] [--limit N]`、`summary`、`verify` | 审计页、目录计数和完整性验证 |
 | `backup DESTINATION` | 在线一致 SQLite 备份，拒绝覆盖 |
 | `restore SNAPSHOT [--sha256 HASH]` | 恢复到全局 workspace 指定的新目录 |
+| `verify-backup SNAPSHOT [--sha256 HASH]` | 在临时目录演练恢复并核验数据、身份和审计链，结束后清理 |
 | `profile REF`、`infer-schema REF` | 全量有界统计与描述性模式建议，不改变数据 |
 | `quality REF NAME SPEC`、`quality-report REF` | 保存通过/隔离分区及报告，或读回完整报告 |
 | `quality-check REF SPEC` | 流式试跑规范并返回完整报告，不写入任何质量产物；失败门禁返回 8 |

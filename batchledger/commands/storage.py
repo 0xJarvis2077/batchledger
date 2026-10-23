@@ -5,6 +5,7 @@ from pathlib import Path
 
 from batchledger.codec import parse_json
 from batchledger.errors import ValidationError
+from batchledger.services.backup import verify_backup
 from batchledger.storage.backup import backup_catalog, restore_workspace
 from batchledger.storage.catalog import Catalog
 from batchledger.storage.health import verify_catalog
@@ -71,6 +72,12 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     restore.add_argument("snapshot", type=Path)
     restore.add_argument("--sha256")
     restore.set_defaults(handler=restore_storage)
+    check_backup = subparsers.add_parser(
+        "verify-backup", help="restore and verify a backup in a disposable workspace"
+    )
+    check_backup.add_argument("snapshot", type=Path)
+    check_backup.add_argument("--sha256", help="require the recorded backup SHA-256")
+    check_backup.set_defaults(handler=check_backup_storage)
 
 
 def initialize(args: argparse.Namespace) -> dict:
@@ -169,3 +176,7 @@ def restore_storage(args: argparse.Namespace) -> dict:
         args.snapshot, args.workspace, expected_sha256=args.sha256
     )
     return {"workspace": str(workspace.root), "restored": True}
+
+
+def check_backup_storage(args: argparse.Namespace) -> dict:
+    return verify_backup(args.snapshot, expected_sha256=args.sha256)

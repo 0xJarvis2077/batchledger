@@ -39,6 +39,7 @@ WAL 和中间结果；摘要不能代替访问控制、加密和签名。目标�
 ```sh
 python3 -m batchledger --workspace .demo-output/workspace backup .demo-output/catalog-backup.sqlite3
 SNAPSHOT_SHA=$(python3 -c 'import hashlib,pathlib; print(hashlib.sha256(pathlib.Path(".demo-output/catalog-backup.sqlite3").read_bytes()).hexdigest())')
+python3 -m batchledger verify-backup .demo-output/catalog-backup.sqlite3 --sha256 "$SNAPSHOT_SHA"
 python3 -m batchledger --workspace .demo-restored restore .demo-output/catalog-backup.sqlite3 --sha256 "$SNAPSHOT_SHA"
 python3 -m batchledger --workspace .demo-restored verify
 python3 -m batchledger --workspace .demo-restored rows totals
@@ -49,6 +50,9 @@ DELETE journal 文件。不要复制活跃数据库的单个主文件当作备�
 WAL 侧车、非独立 journal 模式、结构错误、缺失引用或摘要不符；只恢复到新目录，
 不会覆盖现有工作区。恢复配置使用默认值；有自定义 workspace.json 设置时，应按
 实际环境重新审核配置。恢复后运行 `verify` 重算目录数据和审计链，再恢复业务操作。
+
+日常可用 [verify-backup](backup-verification.md) 先在自动清理的临时工作区演练，核验
+数据与审计是否可恢复。它不使用当前工作区，也不领取备份中的任务；原文件保持不变。
 
 任务队列若包含尚未到期的 running 租约，恢复的 worker 仍需要等待租约到期，避免
 两个仍可能存活的 worker 同时发布。恢复演练应使用独立目录和受控 worker；不要让

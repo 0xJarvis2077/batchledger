@@ -76,6 +76,7 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 用 [queue-status](docs/queue-status.md) 可一次查看全部积压、重试等待和过期租约数量。
 交付前可用 [replay-quality](docs/quality-replay.md) 从回执复算质量决定，核对通过分区、
 隔离分区和完整报告；转换产物可用 `replay-transform` 复算。
+调整规则时先用 [quality-check](docs/quality-preview.md) 流式试跑，确认后再发布质量产物。
 
 ## 使用边界
 

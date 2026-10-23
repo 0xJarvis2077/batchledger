@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 from batchledger.errors import IntegrityError, ValidationError
-from batchledger.quality import QualitySpec, validate_records
+from batchledger.quality import QualitySpec, validate_iter, validate_records
 from batchledger.storage.catalog import Catalog
 from batchledger.storage.identifiers import name
 
@@ -46,6 +46,19 @@ def load_quality_report(catalog: Catalog, reference: str) -> dict:
         else:
             report[section] = item["value"]
     return report
+
+
+def preview_quality(catalog: Catalog, reference: str, spec: QualitySpec) -> dict:
+    """Evaluate a proposed specification without publishing partitions or evidence."""
+    source = catalog.resolve(reference)
+    catalog.datasets.verify(source.id)
+    with validate_iter(catalog.records(source.id), spec) as decisions:
+        for _ in decisions:
+            pass
+        report = decisions.report
+    if report["content_digest"] != source.content_hash:
+        raise IntegrityError("quality input no longer matches the catalog content hash")
+    return {"source_id": source.id, **report}
 
 
 def run_quality(

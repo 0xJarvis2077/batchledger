@@ -68,6 +68,11 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 [实测验收记录](docs/verification.md) 包含精确 SHA、六阶段统计和已通过的 CI；
 提交历史记录本次实际实现过程，样例不包含生产或个人数据。
 
+提交前可用 [pipeline-check](docs/pipeline-preflight.md) 预览固定输入和执行顺序，
+导入时用 [ingest --sha256](docs/pinned-intake.md) 指定预期源文件版本。
+运维时可[分页查询任务](docs/job-pagination.md)、[查询别名修订号](docs/alias-inspection.md)，
+或[只恢复过期租约](docs/lease-recovery.md)再决定是否启动 worker。
+
 ## 使用边界
 
 工作区面向单机本地文件系统；SQLite 文件与交付包是明文。哈希校验提供内部完整性

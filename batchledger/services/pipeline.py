@@ -115,9 +115,13 @@ def builtin_handlers(
             raise ValidationError(
                 "pipeline source changed since submission; submit a new request"
             )
-        dataset = import_source(catalog, config["name"], path, options)
-        if dataset.metadata["source"]["sha256"] != config["source_sha256"]:
-            raise IntegrityError("pipeline source changed before snapshot publication")
+        dataset = import_source(
+            catalog,
+            config["name"],
+            path,
+            options,
+            expected_sha256=config["source_sha256"],
+        )
         return {"dataset_id": dataset.id, "row_count": dataset.row_count}
 
     def quality(config: dict, inputs: dict[str, dict]) -> dict:

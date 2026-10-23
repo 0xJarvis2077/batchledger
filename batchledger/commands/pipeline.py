@@ -36,6 +36,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     jobs = subparsers.add_parser("jobs", help="list durable jobs")
     jobs.add_argument("--state")
     jobs.add_argument("--limit", type=int, default=100)
+    jobs.add_argument("--after", help="continue after a previously returned job ID")
     jobs.set_defaults(handler=list_jobs)
     recover = subparsers.add_parser(
         "recover-jobs", help="recover expired leases without running any job"
@@ -107,14 +108,10 @@ def run_worker(args: argparse.Namespace) -> dict:
 
 def list_jobs(args: argparse.Namespace) -> dict:
     with Catalog(args.workspace) as catalog:
-        return {
-            "jobs": [
-                job.to_dict()
-                for job in JobQueue(catalog.database).list(
-                    state=args.state, limit=args.limit
-                )
-            ]
-        }
+        jobs, next_after = JobQueue(catalog.database).list_page(
+            state=args.state, limit=args.limit, after=args.after
+        )
+        return {"jobs": [job.to_dict() for job in jobs], "next_after": next_after}
 
 
 def recover_jobs(args: argparse.Namespace) -> dict:

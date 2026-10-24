@@ -70,7 +70,8 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 说明资源、退出码、备份和故障恢复；[架构说明](docs/architecture.md) 介绍模块边界；
 [后续计划](docs/roadmap.md) 记录尚未实施的工作及原因。各阶段的设计依据位于
 `docs/design-*.md`；[阶段证据](docs/milestones.md) 提供实现范围和历史验收入口。
-[实测验收记录](docs/verification.md) 包含精确 SHA、六阶段统计和已通过的 CI；
+[历史验收记录](docs/verification.md) 包含固定 m6 的精确 SHA、六阶段统计和 CI；
+[2026-10-24 提交前自检](docs/submission-preflight.md) 单独核对后续应用版本，
 提交历史记录本次实际实现过程，样例不包含生产或个人数据。
 
 | 操作环节 | 使用入口 |

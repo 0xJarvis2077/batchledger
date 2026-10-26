@@ -81,6 +81,7 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 | 调整与复核质量 | [quality-check 试跑](docs/quality-preview.md)、[replay-quality 回执复算](docs/quality-replay.md)、`replay-transform` |
 | 观察和恢复任务 | [queue-status](docs/queue-status.md)、[任务分页及性能基准](docs/job-pagination.md)、[只恢复过期租约](docs/lease-recovery.md) |
 | 管理引用与交付 | [别名修订号](docs/alias-inspection.md)、[完整 JSONL 导出](docs/jsonl-export.md)、[备份核验](docs/backup-verification.md) |
+| 查看数据规模 | [只读逻辑容量报告](docs/storage-usage.md)，精确统计记录和元数据的 UTF-8 字节 |
 
 ## 使用边界
 

@@ -146,7 +146,7 @@ class CatalogProfileTests(unittest.TestCase):
                 service(self.catalog, self.source.id)
 
     def test_malformed_or_nonobject_persisted_rows_are_integrity_errors(self):
-        for payload in ("{", "[]", "NaN", json.dumps({"bad": chr(0xD800)})):
+        for payload in ("{", "[]", "NaN", b"{}", json.dumps({"bad": chr(0xD800)})):
             self.catalog.database.connection.execute(
                 "UPDATE records SET payload=? WHERE dataset_id=? AND ordinal=0",
                 (payload, self.source.id),
@@ -162,7 +162,7 @@ class CatalogProfileTests(unittest.TestCase):
             values.close()
 
     def test_malformed_or_nonobject_metadata_is_an_integrity_error(self):
-        for metadata in ("{", "[]", "NaN", json.dumps({"bad": chr(0xD800)})):
+        for metadata in ("{", "[]", "NaN", b"{}", json.dumps({"bad": chr(0xD800)})):
             self.catalog.database.connection.execute(
                 "UPDATE datasets SET metadata=? WHERE id=?", (metadata, self.source.id)
             )

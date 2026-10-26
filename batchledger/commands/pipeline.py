@@ -5,6 +5,7 @@ from pathlib import Path
 
 from batchledger.input_files import read_json_file
 from batchledger.pipeline import JobQueue, PipelinePlan, RetryPolicy, Runner
+from batchledger.pipeline.health import verify_queue
 from batchledger.pipeline.inspection import preview_recovery, queue_status
 from batchledger.pipeline.validation import positive_integer
 from batchledger.services.pipeline import builtin_handlers, prepare_plan
@@ -45,6 +46,14 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "queue-status", help="summarize all jobs, readiness and expired leases"
     )
     status.set_defaults(handler=show_queue_status)
+    verify = subparsers.add_parser(
+        "verify-queue",
+        help="verify persisted queue evidence without running or recovering jobs",
+        description="Read-only verification of version-one queue execution evidence.",
+    )
+    verify.add_argument("--max-policy-bytes", type=int, default=1_048_576)
+    verify.add_argument("--max-event-bytes", type=int, default=1_048_576)
+    verify.set_defaults(handler=verify_queue_storage)
     recover = subparsers.add_parser(
         "recover-jobs", help="recover expired leases without running any job"
     )
@@ -139,6 +148,15 @@ def recover_jobs(args: argparse.Namespace) -> dict:
 def show_queue_status(args: argparse.Namespace) -> dict:
     with Catalog(args.workspace) as catalog:
         return queue_status(catalog.database)
+
+
+def verify_queue_storage(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return verify_queue(
+            catalog.database,
+            max_policy_bytes=args.max_policy_bytes,
+            max_event_bytes=args.max_event_bytes,
+        )
 
 
 def show_job(args: argparse.Namespace) -> dict:

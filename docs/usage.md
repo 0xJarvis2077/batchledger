@@ -143,6 +143,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `jobs [--state STATE] [--after ID] [--limit N]`、`job ID` | 分页查看任务列表或单个任务 |
 | `recover-jobs [--limit N] [--dry-run]` | 预演或处理过期租约；预演返回候选及重试去向，不改变任务 |
 | `queue-status` | 汇总全部任务状态、可执行/等待任务和有效/过期租约 |
+| `verify-queue [--max-policy-bytes N] [--max-event-bytes N]` | 只读核验持久队列结构、请求、检查点和结果，不领取或恢复任务 |
 | `job-events ID [--after ID] [--limit N]`、`checkpoints ID` | 查看状态事件与已完成步骤 |
 | `cancel ID`、`retry ID` | 取消任务，或明确重试 dead 任务 |
 | `export REF DESTINATION [--csv] [--column FIELD] [--allow-formulas]` | 发布不覆盖的确定性交付 ZIP |

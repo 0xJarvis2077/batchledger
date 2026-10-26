@@ -59,6 +59,17 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     audit.set_defaults(handler=read_audit)
     summary = subparsers.add_parser("summary", help="show catalog inventory")
     summary.set_defaults(handler=summary_catalog)
+    usage = subparsers.add_parser(
+        "storage-usage",
+        help="report logical dataset payload bytes without deleting data",
+        description=(
+            "Report logical UTF-8 record and metadata bytes. "
+            "This does not estimate disk use or reclaimable space."
+        ),
+    )
+    usage.add_argument("--after", default="", help="exclusive dataset ID cursor")
+    usage.add_argument("--limit", type=int, default=100, help="page size: 1-1000")
+    usage.set_defaults(handler=report_storage_usage)
     verify = subparsers.add_parser("verify", help="verify all catalog hashes and pages")
     verify.set_defaults(handler=verify_storage)
     backup = subparsers.add_parser(
@@ -159,6 +170,11 @@ def read_audit(args: argparse.Namespace) -> dict:
 def summary_catalog(args: argparse.Namespace) -> dict:
     with Catalog(args.workspace) as catalog:
         return catalog.summary()
+
+
+def report_storage_usage(args: argparse.Namespace) -> dict:
+    with Catalog(args.workspace) as catalog:
+        return catalog.usage(after=args.after, limit=args.limit)
 
 
 def verify_storage(args: argparse.Namespace) -> dict:

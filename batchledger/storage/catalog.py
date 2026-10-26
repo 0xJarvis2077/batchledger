@@ -9,6 +9,7 @@ from batchledger.storage.datasets import DatasetRepository
 from batchledger.storage.identifiers import integer
 from batchledger.storage.models import Dataset
 from batchledger.storage.queries import inventory, lineage
+from batchledger.storage.usage import storage_usage
 from batchledger.storage.workspace import Workspace
 
 
@@ -50,6 +51,10 @@ class Catalog:
 
     def summary(self) -> dict:
         return inventory(self.database)
+
+    def usage(self, *, after: str = "", limit: int = 100) -> dict:
+        """Report logical dataset payload sizes without changing catalog state."""
+        return storage_usage(self.database, after=after, limit=limit)
 
     def lineage(self, reference: str, max_depth: int = 1000) -> list[Dataset]:
         return lineage(self.database, self.resolve(reference).id, max_depth)

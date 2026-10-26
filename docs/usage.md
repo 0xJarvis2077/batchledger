@@ -127,6 +127,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `alias NAME REF [--expected-revision N]` | CAS 更新别名；新建用 0，更新使用当前 revision |
 | `aliases [--after NAME] [--limit N]`、`alias-show NAME` | 分页查看别名，或读取更新前所需的当前目标和修订号 |
 | `audit [--after ID] [--limit N]`、`summary`、`verify` | 审计页、目录计数和完整性验证 |
+| `storage-usage [--after ID] [--limit N]` | 全局逻辑载荷容量和有界数据集明细；不是实际占盘或可回收容量 |
 | `backup DESTINATION` | 在线一致 SQLite 备份，拒绝覆盖 |
 | `restore SNAPSHOT [--sha256 HASH]` | 恢复到全局 workspace 指定的新目录 |
 | `verify-backup SNAPSHOT [--sha256 HASH]` | 在临时目录演练恢复并核验数据、身份和审计链，结束后清理 |

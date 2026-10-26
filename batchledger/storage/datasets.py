@@ -197,12 +197,12 @@ class DatasetRepository:
             ):
                 if row["ordinal"] != count:
                     raise IntegrityError("dataset ordinals are discontinuous")
-                encoded = row["payload"].encode("utf-8")
                 if (
                     canonical_json(stored_object(row["payload"], "record"))
                     != row["payload"]
                 ):
                     raise IntegrityError("record is not canonical JSON")
+                encoded = row["payload"].encode("utf-8")
                 if hashlib.sha256(encoded).hexdigest() != row["digest"]:
                     raise IntegrityError(f"record digest mismatch at ordinal {count}")
                 hasher.update(encoded + b"\n")

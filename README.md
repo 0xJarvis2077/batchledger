@@ -79,7 +79,7 @@ python3 -S dist/batchledger.pyz --workspace .demo-output/workspace rows totals
 | 固定输入 | [pipeline-check 与提交摘要保护](docs/pipeline-preflight.md)、[ingest --sha256](docs/pinned-intake.md) |
 | 理解输入 | [完整画像、模式建议与统计预算](docs/catalog-profile.md)，报告绑定已核验的源快照 |
 | 试跑与复核处理 | [quality-check 质量试跑](docs/quality-preview.md)、[transform-check 转换试跑](docs/transform-preview.md)、[replay-quality 回执复算](docs/quality-replay.md)、`replay-transform` |
-| 观察和恢复任务 | [queue-status](docs/queue-status.md)、[任务分页及性能基准](docs/job-pagination.md)、[恢复预演及过期租约处理](docs/lease-recovery.md) |
+| 观察和恢复任务 | [queue-status](docs/queue-status.md)、[队列证据核验](docs/queue-integrity.md)、[任务分页及性能基准](docs/job-pagination.md)、[恢复预演及过期租约处理](docs/lease-recovery.md) |
 | 管理引用与交付 | [别名修订号](docs/alias-inspection.md)、[完整 JSONL 导出](docs/jsonl-export.md)、[备份核验](docs/backup-verification.md) |
 | 查看数据规模 | [只读逻辑容量报告](docs/storage-usage.md)，精确统计记录和元数据的 UTF-8 字节 |
 

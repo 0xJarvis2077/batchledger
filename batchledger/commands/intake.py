@@ -3,8 +3,9 @@
 import argparse
 from pathlib import Path
 
-from batchledger.ingest import ReadOptions, infer_schema, profile_records
+from batchledger.ingest import ProfileOptions, ReadOptions
 from batchledger.services.intake import import_source
+from batchledger.services.profile import infer_dataset_schema, profile_dataset
 from batchledger.storage.catalog import Catalog
 
 
@@ -28,12 +29,34 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     ingest.set_defaults(handler=ingest_source)
     profile = subparsers.add_parser("profile", help="profile one immutable dataset")
     profile.add_argument("reference")
+    _profile_limits(profile)
     profile.set_defaults(handler=show_profile)
     schema = subparsers.add_parser(
         "infer-schema", help="infer descriptive types without coercion"
     )
     schema.add_argument("reference")
+    _profile_limits(schema)
     schema.set_defaults(handler=show_schema)
+
+
+def _profile_limits(command: argparse.ArgumentParser) -> None:
+    defaults = ProfileOptions()
+    command.add_argument("--max-rows", type=int, default=defaults.max_rows)
+    command.add_argument("--max-columns", type=int, default=defaults.max_columns)
+    command.add_argument(
+        "--max-distinct-per-column",
+        type=int,
+        default=defaults.max_distinct_per_column,
+        help="maximum retained distinct identities per column; never samples rows",
+    )
+
+
+def _profile_options(args: argparse.Namespace) -> ProfileOptions:
+    return ProfileOptions(
+        max_rows=args.max_rows,
+        max_columns=args.max_columns,
+        max_distinct_per_column=args.max_distinct_per_column,
+    )
 
 
 def ingest_source(args: argparse.Namespace) -> dict:
@@ -53,10 +76,12 @@ def ingest_source(args: argparse.Namespace) -> dict:
 
 
 def show_profile(args: argparse.Namespace) -> dict:
+    options = _profile_options(args)
     with Catalog(args.workspace) as catalog:
-        return profile_records(catalog.records(args.reference)).to_dict()
+        return profile_dataset(catalog, args.reference, options)
 
 
 def show_schema(args: argparse.Namespace) -> dict:
+    options = _profile_options(args)
     with Catalog(args.workspace) as catalog:
-        return infer_schema(catalog.records(args.reference)).to_dict()
+        return infer_dataset_schema(catalog, args.reference, options)

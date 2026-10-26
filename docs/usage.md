@@ -130,7 +130,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 | `backup DESTINATION` | 在线一致 SQLite 备份，拒绝覆盖 |
 | `restore SNAPSHOT [--sha256 HASH]` | 恢复到全局 workspace 指定的新目录 |
 | `verify-backup SNAPSHOT [--sha256 HASH]` | 在临时目录演练恢复并核验数据、身份和审计链，结束后清理 |
-| `profile REF`、`infer-schema REF` | 全量有界统计与描述性模式建议，不改变数据 |
+| `profile REF`、`infer-schema REF`，均可加 `--max-rows N`、`--max-columns N`、`--max-distinct-per-column N` | 完整核验固定来源并统计，返回快照身份、生效预算；不改变数据 |
 | `quality REF NAME SPEC`、`quality-report REF` | 保存通过/隔离分区及报告，或读回完整报告 |
 | `quality-check REF SPEC` | 流式试跑规范并返回完整报告，不写入任何质量产物；失败门禁返回 8 |
 | `replay-quality RECEIPT_REF` | 复算回执关联的质量决定、分区和报告，不产生新数据 |
@@ -152,3 +152,7 @@ worker 是有界执行器，处理至多 `--max-jobs` 个可领取任务后返�
 `list` 的 `--after` 为数据集 ID，`rows` 为零基记录位置，`audit` 为事件 ID，不可混用。
 `diff` 遇到缺失或重复业务键会报错；`--sample-limit 0` 只保留准确计数。
 别名分页的 after 是名称，任务分页的 after 是任务 ID，均与记录页的整数位置不同。
+
+画像和模式建议保留原字段结构，并增加 `source_id`、`source_content_hash`、`complete`
+与 `limits`。行数或字段数超限报错，不会静默抽样；distinct 饱和仍遍历全部记录，
+返回 null 及下界。默认值、错误与来源证据见[完整画像](catalog-profile.md)。

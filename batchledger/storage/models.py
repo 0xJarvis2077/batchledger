@@ -3,7 +3,22 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from batchledger.codec import parse_json
+from batchledger.codec import canonical_json, parse_json
+from batchledger.errors import IntegrityError, ValidationError
+
+
+def stored_object(payload: str, label: str) -> dict[str, Any]:
+    """Treat malformed persisted JSON as damaged evidence, not caller input."""
+    if not isinstance(payload, str):
+        raise IntegrityError(f"stored {label} must be JSON text")
+    try:
+        value = parse_json(payload)
+        if not isinstance(value, dict):
+            raise IntegrityError(f"stored {label} must be a JSON object")
+        canonical_json(value)
+    except ValidationError as exc:
+        raise IntegrityError(f"stored {label} is not valid finite JSON") from exc
+    return value
 
 
 @dataclass(frozen=True)
@@ -19,7 +34,7 @@ class Dataset:
     @classmethod
     def from_row(cls, row: Any) -> "Dataset":
         values = dict(row)
-        values["metadata"] = parse_json(values["metadata"])
+        values["metadata"] = stored_object(values["metadata"], "dataset metadata")
         return cls(**values)
 
     def to_dict(self) -> dict[str, Any]:

@@ -10,7 +10,7 @@ from batchledger.storage.audit import append_event
 from batchledger.storage.clock import utc_now
 from batchledger.storage.database import Database
 from batchledger.storage.identifiers import content_id, integer, name, object_value
-from batchledger.storage.models import Dataset
+from batchledger.storage.models import Dataset, stored_object
 
 
 def dataset_identity(
@@ -164,7 +164,7 @@ class DatasetRepository:
                     query += " LIMIT ?"
                     parameters += (limit,)
                 for row in connection.execute(query, parameters):
-                    yield parse_json(row[0])
+                    yield stored_object(row[0], "record")
 
     def list(
         self, label: str | None = None, after: str = "", limit: int = 100
@@ -198,7 +198,10 @@ class DatasetRepository:
                 if row["ordinal"] != count:
                     raise IntegrityError("dataset ordinals are discontinuous")
                 encoded = row["payload"].encode("utf-8")
-                if canonical_json(parse_json(row["payload"])) != row["payload"]:
+                if (
+                    canonical_json(stored_object(row["payload"], "record"))
+                    != row["payload"]
+                ):
                     raise IntegrityError("record is not canonical JSON")
                 if hashlib.sha256(encoded).hexdigest() != row["digest"]:
                     raise IntegrityError(f"record digest mismatch at ordinal {count}")

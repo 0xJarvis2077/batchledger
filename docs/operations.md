@@ -112,6 +112,10 @@ worker 在步骤之间心跳，单个同步步骤必须在 lease-seconds 内完�
 `quality.validate_iter` 或 `transform.iter_transformed`，并在提前停止时关闭迭代器。
 无法流式执行的转换会明确拒绝流式接口，不默默改变算法。
 
+可先用 [transform-check](transform-preview.md) 全量试跑转换，避免调试时发布计划、
+来源证据和输出快照。样本最多 100 行、规范 JSON 数组最多 1 MiB；`--sample-limit 0`
+仍验证全部输入和输出。这些限制只约束报告，不降低现有物化算法的内存需求。
+
 JSON 文件入口按实际读取字节限额：工作区配置 64 KiB、质量规范 1 MiB、转换计划和
 流水线文件 8 MiB、`store` 数组 16 MiB。读取最多为预算加一个探测字节，超限在解码和
 解析前报错；读取前的文件大小变化不能绕过预算。UTF-8 多字节字符按字节计费。

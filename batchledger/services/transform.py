@@ -1,10 +1,11 @@
-"""Publish transformation output with separately stored replay evidence."""
+"""Preview or publish transformations computed from verified immutable inputs."""
 
 from collections.abc import Iterator
 
+from batchledger.codec import canonical_json
 from batchledger.errors import IntegrityError, NotFoundError, ValidationError
 from batchledger.storage.catalog import Catalog
-from batchledger.storage.identifiers import content_id, name
+from batchledger.storage.identifiers import content_id, integer, name
 from batchledger.storage.models import Dataset
 from batchledger.transform import (
     TransformPlan,
@@ -13,6 +14,9 @@ from batchledger.transform import (
     transform_records,
     verify_result,
 )
+
+
+SAMPLE_BYTE_LIMIT = 1048576
 
 
 def lineage_records(lineage: dict) -> Iterator[dict]:
@@ -30,13 +34,10 @@ def lineage_records(lineage: dict) -> Iterator[dict]:
         yield {"section": "row", "value": mapping}
 
 
-def run_transform(
-    catalog: Catalog, reference: str, label: str, plan: TransformPlan
-) -> dict:
-    """Compute before writing; final output is the publication pointer to evidence."""
-    name(label, "transform result name")
-    if len(label) > 110:
-        raise ValidationError("transform result name must be at most 110 characters")
+def _compute_transform(
+    catalog: Catalog, reference: str, plan: TransformPlan
+) -> tuple[Dataset, TransformResult]:
+    """Resolve once, verify, and execute the full plan before any publication."""
     source = catalog.resolve(reference)
     catalog.datasets.verify(source.id)
     values = catalog.records(source.id)
@@ -52,6 +53,55 @@ def run_transform(
         or result.lineage["input_count"] != source.row_count
     ):
         raise IntegrityError("transform input no longer matches its catalog hash")
+    return source, result
+
+
+def preview_transform(
+    catalog: Catalog,
+    reference: str,
+    plan: TransformPlan,
+    sample_limit: int = 5,
+) -> dict:
+    """Compute every output, returning exact receipts and a bounded output prefix.
+
+    Sample limits affect presentation only. Global transformations and failures
+    after the sampled rows have exactly the same semantics as formal publication.
+    The sample byte budget includes its JSON array and row-location envelopes.
+    """
+    integer(sample_limit, "sample_limit", 0, 100)
+    source, result = _compute_transform(catalog, reference, plan)
+    sample: list[dict] = []
+    sample_bytes = 2  # The canonical empty JSON array is two bytes.
+    for index, record in enumerate(result.records, 1):
+        if len(sample) >= sample_limit:
+            break
+        entry = {"output_row": index, "record": record}
+        entry_bytes = len(canonical_json(entry).encode("utf-8"))
+        addition = entry_bytes + bool(sample)
+        if sample_bytes + addition > SAMPLE_BYTE_LIMIT:
+            break
+        sample.append(entry)
+        sample_bytes += addition
+    return {
+        "source_id": source.id,
+        "complete": True,
+        **{key: value for key, value in result.lineage.items() if key != "rows"},
+        "sample": sample,
+        "sample_limit": sample_limit,
+        "sample_bytes": sample_bytes,
+        "sample_byte_limit": SAMPLE_BYTE_LIMIT,
+        "sample_omitted": len(result.records) - len(sample),
+    }
+
+
+def run_transform(
+    catalog: Catalog, reference: str, label: str, plan: TransformPlan
+) -> dict:
+    """Compute before writing; final output is the publication pointer to evidence."""
+    name(label, "transform result name")
+    if len(label) > 110:
+        raise ValidationError("transform result name must be at most 110 characters")
+    source, result = _compute_transform(catalog, reference, plan)
     specification = catalog.put(
         label + ".plan", [plan.to_dict()], {"kind": "transform_plan"}
     )

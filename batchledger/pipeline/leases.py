@@ -67,9 +67,12 @@ def transition_failed(
     retryable: bool,
 ) -> None:
     policy = RetryPolicy(**parse_json(row["policy_json"]))
-    retry = retryable and row["attempts"] < policy.max_attempts
+    next_available = policy.next_available_at(
+        row["attempts"], now=now, retryable=retryable
+    )
+    retry = next_available is not None
     state = "pending" if retry else "dead"
-    available = now + policy.delay(row["attempts"]) if retry else now
+    available = now if next_available is None else next_available
     connection.execute(
         """UPDATE pipeline_jobs SET state=?,available_at=?,updated_at=?,last_error=?,
         worker=NULL,lease_token=NULL,lease_until=NULL,result_json=NULL WHERE id=?""",

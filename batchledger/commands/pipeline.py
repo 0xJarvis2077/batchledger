@@ -5,7 +5,7 @@ from pathlib import Path
 
 from batchledger.input_files import read_json_file
 from batchledger.pipeline import JobQueue, PipelinePlan, RetryPolicy, Runner
-from batchledger.pipeline.inspection import queue_status
+from batchledger.pipeline.inspection import preview_recovery, queue_status
 from batchledger.pipeline.validation import positive_integer
 from batchledger.services.pipeline import builtin_handlers, prepare_plan
 from batchledger.storage.catalog import Catalog
@@ -49,6 +49,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "recover-jobs", help="recover expired leases without running any job"
     )
     recover.add_argument("--limit", type=int, default=100)
+    recover.add_argument(
+        "--dry-run", action="store_true", help="preview expired leases without changes"
+    )
     recover.set_defaults(handler=recover_jobs)
     for command, callback in (
         ("job", show_job),
@@ -128,6 +131,8 @@ def list_jobs(args: argparse.Namespace) -> dict:
 def recover_jobs(args: argparse.Namespace) -> dict:
     positive_integer(args.limit, "limit", 1000)
     with Catalog(args.workspace) as catalog:
+        if args.dry_run:
+            return preview_recovery(catalog.database, limit=args.limit)
         return {"recovered": JobQueue(catalog.database).recover(limit=args.limit)}
 
 

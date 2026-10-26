@@ -74,7 +74,9 @@ worker 在步骤之间心跳，单个同步步骤必须在 lease-seconds 内完�
 才使用 `retry ID` 明确重试 dead 任务；成功检查点会保留。cancelled / succeeded
 任务不能隐式重启，重新执行需新请求 key。
 
-可先运行 `recover-jobs --limit 100` 单独处理到期租约，而不启动处理器或读取任务源文件。
+可先运行 `recover-jobs --dry-run --limit 100` 只读预演本批候选、pending/dead 去向和
+退避时间；这只是观察，不预留任务，其他 worker 的后续动作仍会改变实际恢复结果。
+确认后去掉 `--dry-run` 单独处理到期租约，而不启动处理器或读取任务源文件。
 返回的 recovered 是已处理租约数，包含回到 pending 和耗尽预算转为 dead 的任务；
 检查点保留，旧 worker 仍被租约校验拒绝。活租约不受影响，更多说明见
 [租约恢复](lease-recovery.md)。查看较大积压时使用 [jobs 游标分页](job-pagination.md)，

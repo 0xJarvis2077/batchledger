@@ -23,6 +23,18 @@ class RetryPolicy:
         positive_integer(failed_attempt, "failed_attempt", 100)
         return min(self.max_delay, self.base_delay * (2 ** (failed_attempt - 1)))
 
+    def next_available_at(
+        self, failed_attempt: int, *, now: float, retryable: bool = True
+    ) -> float | None:
+        """Return the retry deadline, or None when the failure is terminal."""
+        positive_integer(failed_attempt, "failed_attempt", 100)
+        observed = timestamp(now)
+        if type(retryable) is not bool:
+            raise ValidationError("retryable must be boolean")
+        if not retryable or failed_attempt >= self.max_attempts:
+            return None
+        return timestamp(observed + self.delay(failed_attempt))
+
     def to_dict(self) -> dict:
         return {
             "max_attempts": self.max_attempts,

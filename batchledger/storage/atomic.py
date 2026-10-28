@@ -1,12 +1,58 @@
 """Durable atomic file publication within a caller-selected directory."""
 
 from contextlib import contextmanager
+import ctypes
+import errno
 import os
 from pathlib import Path
+import sys
 import tempfile
 from typing import Iterator, BinaryIO
 
 from batchledger.errors import ConflictError
+
+
+def publish_directory(source: Path, destination: Path) -> None:
+    """Atomically publish a directory only if the destination does not exist.
+
+    Plain POSIX rename replaces an empty destination directory, so a prior
+    existence check cannot provide this guarantee. Fail closed when the platform
+    or filesystem cannot perform an exclusive directory rename.
+    """
+    source, destination = Path(source), Path(destination)
+    try:
+        if os.name == "nt":
+            # Windows os.rename fails when the destination already exists.
+            os.rename(source, destination)
+            return
+        library = ctypes.CDLL(None, use_errno=True)
+        if sys.platform == "darwin":
+            rename = getattr(library, "renamex_np", None)
+            arguments = (os.fsencode(source), os.fsencode(destination), 0x00000004)
+            types = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+        elif sys.platform.startswith("linux"):
+            rename = getattr(library, "renameat2", None)
+            arguments = (-100, os.fsencode(source), -100, os.fsencode(destination), 1)
+            types = (
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_uint,
+            )
+        else:
+            rename = None
+        if rename is None:
+            raise OSError(errno.ENOTSUP, "exclusive directory rename is unavailable")
+        rename.argtypes = types
+        rename.restype = ctypes.c_int
+        if rename(*arguments) != 0:
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code), str(destination))
+    except OSError as exc:
+        if exc.errno in (errno.EEXIST, errno.ENOTEMPTY):
+            raise ConflictError("restore destination was created concurrently") from exc
+        raise
 
 
 @contextmanager

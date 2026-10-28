@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 
 from batchledger.errors import ConflictError, IntegrityError, NotFoundError
-from batchledger.storage.atomic import write_text
+from batchledger.storage.atomic import publish_directory, write_text
 from batchledger.storage.config import WorkspaceConfig
 from batchledger.storage.database import Database
 from batchledger.storage.schema import validate_structure
@@ -128,9 +128,7 @@ def restore_workspace(
         write_text(staging / "workspace.json", (config or WorkspaceConfig()).to_json())
         with Database(copied, config) as database:
             database.check()
-        if destination.exists():
-            raise ConflictError("restore destination was created concurrently")
-        staging.rename(destination)
+        publish_directory(staging, destination)
         return Workspace(destination)
     finally:
         if staging.exists():

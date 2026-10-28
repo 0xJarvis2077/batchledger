@@ -3,9 +3,11 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from batchledger.errors import ConflictError, IntegrityError, NotFoundError
 from batchledger.storage.backup import backup_catalog, check_snapshot, restore_workspace
+from batchledger.storage.atomic import publish_directory
 from batchledger.storage.catalog import Catalog
 from batchledger.storage.health import verify_catalog
 from batchledger.storage.workspace import Workspace
@@ -65,6 +67,25 @@ class BackupTests(unittest.TestCase):
         with self.assertRaises(ConflictError):
             restore_workspace(snapshot, self.root / "live")
         self.assertTrue((self.root / "live" / "workspace.json").is_file())
+
+    def test_restore_does_not_replace_concurrently_created_empty_directory(self):
+        snapshot = self.root / "backup.sqlite3"
+        backup_catalog(self.catalog.database, snapshot)
+        destination = self.root / "restore"
+        original_inode = None
+
+        def competing_publish(source, target):
+            nonlocal original_inode
+            target.mkdir()
+            original_inode = target.stat().st_ino
+            publish_directory(source, target)
+
+        with patch("batchledger.storage.backup.publish_directory", competing_publish):
+            with self.assertRaises(ConflictError):
+                restore_workspace(snapshot, destination)
+        self.assertEqual(destination.stat().st_ino, original_inode)
+        self.assertEqual(list(destination.iterdir()), [])
+        self.assertEqual(list(self.root.glob(".restore-*")), [])
 
     def test_backup_refuses_active_transaction(self):
         with self.catalog.database.transaction():

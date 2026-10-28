@@ -1,9 +1,13 @@
+import ctypes
+import errno
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from batchledger.errors import ConflictError
-from batchledger.storage.atomic import atomic_writer, write_text
+from batchledger.storage.atomic import atomic_writer, publish_directory, write_text
 
 
 class AtomicTests(unittest.TestCase):
@@ -36,3 +40,59 @@ class AtomicTests(unittest.TestCase):
             with self.assertRaises(ConflictError):
                 write_text(link, "changed", replace=True)
             self.assertEqual(target.read_text(), "safe")
+
+    def test_directory_publish_refuses_existing_file_and_symlink(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source"
+            source.mkdir()
+            destination = root / "destination"
+            destination.write_text("keep")
+            with self.assertRaises(ConflictError):
+                publish_directory(source, destination)
+            self.assertEqual(destination.read_text(), "keep")
+            destination.unlink()
+            destination.symlink_to(root / "missing")
+            with self.assertRaises(ConflictError):
+                publish_directory(source, destination)
+            self.assertTrue(destination.is_symlink())
+            self.assertTrue(source.is_dir())
+
+    @unittest.skipIf(os.name == "nt", "POSIX native rename selection")
+    def test_unsupported_platform_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source"
+            source.mkdir()
+            with patch("batchledger.storage.atomic.sys.platform", "unsupported"):
+                with self.assertRaises(OSError) as caught:
+                    publish_directory(source, root / "destination")
+            self.assertEqual(caught.exception.errno, errno.ENOTSUP)
+            self.assertTrue(source.is_dir())
+            self.assertFalse((root / "destination").exists())
+
+    @unittest.skipIf(os.name == "nt", "POSIX native rename selection")
+    def test_unsupported_filesystem_fails_closed(self):
+        native = Mock()
+        native.renameat2.return_value = -1
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source"
+            source.mkdir()
+            with (
+                patch("batchledger.storage.atomic.sys.platform", "linux"),
+                patch("batchledger.storage.atomic.ctypes.CDLL", return_value=native),
+                patch(
+                    "batchledger.storage.atomic.ctypes.get_errno",
+                    return_value=errno.EOPNOTSUPP,
+                ),
+            ):
+                with self.assertRaises(OSError) as caught:
+                    publish_directory(source, root / "destination")
+            self.assertEqual(caught.exception.errno, errno.EOPNOTSUPP)
+            native.renameat2.assert_called_once_with(
+                -100, os.fsencode(source), -100, os.fsencode(root / "destination"), 1
+            )
+            self.assertEqual(native.renameat2.restype, ctypes.c_int)
+            self.assertTrue(source.is_dir())
+            self.assertFalse((root / "destination").exists())
